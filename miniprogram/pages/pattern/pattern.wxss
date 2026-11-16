@@ -1,0 +1,28 @@
+.page { padding: 32rpx; background: #F7F3ED; min-height: 100vh; }
+
+.head { margin-bottom: 24rpx; }
+.title { display: block; font-size: 38rpx; font-weight: 700; color: #3D352C; }
+.sub { display: block; font-size: 24rpx; color: #8C8378; margin-top: 10rpx; }
+
+.card { background: #FFFFFF; border-radius: 18rpx; padding: 24rpx; margin-bottom: 24rpx; }
+.card-title { display: block; font-size: 30rpx; font-weight: 600; color: #3D352C; margin-bottom: 8rpx; }
+.card-sub { display: block; font-size: 22rpx; color: #8C8378; margin-bottom: 16rpx; }
+.cv { display: block; }
+
+.segs { margin-top: 16rpx; }
+.seg { display: flex; align-items: baseline; padding: 12rpx 0; border-bottom: 1rpx solid #F0EBE3; }
+.seg:last-child { border-bottom: none; }
+.seg-label { width: 160rpx; font-size: 24rpx; color: #8B6F47; font-weight: 600; }
+.seg.plain .seg-label { color: #A89E94; }
+.seg-detail { flex: 1; font-size: 23rpx; color: #5A5148; line-height: 1.6; }
+
+.markers { margin-top: 14rpx; }
+.marker { display: block; font-size: 22rpx; color: #C4756B; line-height: 1.9; }
+
+.legend { padding: 20rpx 24rpx; background: #FFFFFF; border-radius: 18rpx; margin-bottom: 24rpx; }
+.legend-line { display: block; font-size: 22rpx; color: #8C8378; line-height: 1.8; }
+
+.btn {
+  background: #8B6F47; color: #FFFFFF; border-radius: 44rpx;
+  font-size: 30rpx; padding: 22rpx 0; border: none; margin-top: 8rpx;
+}

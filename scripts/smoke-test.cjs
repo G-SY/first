@@ -18,6 +18,17 @@ global.wx = {
   showModal: (o) => calls.push('modal:' + o.content),
   setClipboardData: (o) => { calls.push('clip'); if (o.success) o.success(); },
   navigateBack: () => calls.push('back'),
+  getWindowInfo: () => ({ pixelRatio: 2, windowWidth: 375 }),
+  // 图解页要用 canvas，这里给一个什么都不画的空实现
+  createSelectorQuery: () => {
+    const q = {
+      in: () => q,
+      select: () => q,
+      fields: () => q,
+      exec: (cb) => cb([null, null, null]),
+    };
+    return q;
+  },
 };
 
 const mount = (file) => {
@@ -43,23 +54,34 @@ console.log('② 修改后 changed =', index.data.changed);
 index.onGenerate();
 console.log('③ 调用记录:', calls.join(', '));
 
-const t = appInstance.globalData.tutorial;
-console.log('④ 教程:', t.title, t.size + '码', '|', t.density);
-console.log('   阶段数:', t.sections.length);
-console.log('   阶段:', t.sections.map(s => s.title).join(' → '));
+const plan = appInstance.globalData.plan;
+console.log('④ 图解数据:', plan.size.label + '码', '| 身体', plan.size.bodySts, '针');
+console.log('   短行', plan.plan.shortRowRows, '行 → 育克', plan.plan.yokeRows,
+            '行(' + plan.plan.yokeRounds + '轮) → 斜肩', plan.plan.slantRows,
+            '行 → 身体', plan.plan.bodyRows, '行 → 罗纹', plan.plan.bottomRibRows,
+            '行 / 共', plan.plan.totalRows, '行');
+console.log('   纽洞行:', plan.plan.buttonholeRows.join(','));
+console.log('   袖子: 挑', plan.plan.sleevePickUp, '针 减', plan.plan.sleeveDecreaseTimes,
+            '次到', plan.plan.sleeveCuffSts, '针');
 
-const castOn = t.sections[0].lines[0];
-console.log('⑤ 起针:', castOn.text);
-const sep = t.sections.find(s => s.phase === 'separate');
-console.log('   分离校验:', sep.lines[1].text);
+// 行列数必须自洽
+const pr = plan.plan;
+if (pr.bodyEndRow !== pr.yokeRows + pr.slantRows + pr.bodyRows)
+  throw new Error('行数对不上：bodyEndRow ' + pr.bodyEndRow);
+if (pr.totalRows !== pr.bodyEndRow + pr.bottomRibRows)
+  throw new Error('总行数对不上：' + pr.totalRows);
+if (plan.size.afterSlant !== plan.size.afterYoke + pr.slantRounds * 8)
+  throw new Error('斜肩加针数对不上');
+console.log('⑤ 自洽检查: 育克', pr.yokeRows, '+ 斜肩', pr.slantRows, '+ 身体', pr.bodyRows,
+            '= 第', pr.bodyEndRow, '行 / 共', pr.totalRows, '行 ✓');
 
 // ---- 按胸围自定义（原图解没有的尺寸）----
 calls.length = 0;
 index.onSizeChange({ currentTarget: { dataset: { key: 'custom' } } });
 index.onBustInput({ detail: { value: '98' } });
 index.onGenerate();
-const t2 = appInstance.globalData.tutorial;
-console.log('⑤b 自定义 98cm:', t2.size, '|', t2.sections[0].lines[0].text);
+const p2 = appInstance.globalData.plan;
+console.log('⑤b 自定义 98cm: 身体', p2.size.bodySts, '针 | 共', p2.plan.totalRows, '行 | 育克', p2.plan.yokeRows, '行');
 console.log('    调用:', calls.join(', '));
 
 // 胸围非法

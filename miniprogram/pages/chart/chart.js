@@ -1,4 +1,5 @@
 const core = require('../../libs/knit-core.js');
+const { drawOps, setupCanvas } = require('../../utils/draw.js');
 
 const CELL = 30;
 const GUTTER = 28;
@@ -66,67 +67,15 @@ Page({
       .exec((res) => {
         const info = res && res[0];
         if (!info || !info.node) return;
-        const canvas = info.node;
         const dpr = wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : 2;
-        canvas.width = this.rendered.width * dpr;
-        canvas.height = this.rendered.height * dpr;
-        const ctx = canvas.getContext('2d');
-        ctx.scale(dpr, dpr);
-        this.ctx = ctx;
+        this.ctx = setupCanvas(info.node, this.rendered, dpr);
         this.paint();
       });
   },
 
-  /** 把 core 产出的绘制指令翻译成 Canvas 调用 */
   paint() {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const r = this.rendered;
-
-    ctx.clearRect(0, 0, r.width, r.height);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, r.width, r.height);
-
-    for (const op of r.ops) {
-      ctx.strokeStyle = op.color;
-      ctx.fillStyle = op.color;
-      ctx.lineWidth = op.width || 1;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      switch (op.t) {
-        case 'line':
-          ctx.beginPath();
-          ctx.moveTo(op.x1, op.y1);
-          ctx.lineTo(op.x2, op.y2);
-          ctx.stroke();
-          break;
-        case 'poly':
-          ctx.beginPath();
-          ctx.moveTo(op.pts[0][0], op.pts[0][1]);
-          for (let i = 1; i < op.pts.length; i++) ctx.lineTo(op.pts[i][0], op.pts[i][1]);
-          if (op.closed) ctx.closePath();
-          if (op.fill) ctx.fill();
-          ctx.stroke();
-          break;
-        case 'circle':
-          ctx.beginPath();
-          ctx.arc(op.cx, op.cy, op.r, 0, Math.PI * 2);
-          if (op.fill) ctx.fill();
-          else ctx.stroke();
-          break;
-        case 'rect':
-          if (op.fill) ctx.fillRect(op.x, op.y, op.w, op.h);
-          else ctx.strokeRect(op.x, op.y, op.w, op.h);
-          break;
-        case 'text':
-          ctx.font = `${op.size}px sans-serif`;
-          ctx.textAlign = op.align === 'right' ? 'right' : op.align === 'left' ? 'left' : 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(op.text, op.x, op.y);
-          break;
-      }
-    }
+    if (!this.ctx) return;
+    drawOps(this.ctx, this.rendered);
   },
 
   onCanvasTap(e) {

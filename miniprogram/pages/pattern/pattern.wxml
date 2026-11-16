@@ -1,0 +1,42 @@
+<view class="page" wx:if="{{ready}}">
+  <view class="head">
+    <text class="title">{{title}}</text>
+    <text class="sub">{{subtitle}}</text>
+  </view>
+
+  <view class="card">
+    <canvas type="2d" id="yoke" class="cv" style="width:{{yokeW}}px;height:{{yokeH}}px"></canvas>
+    <view class="segs">
+      <view wx:for="{{segs}}" wx:key="label" class="seg {{item.tone}}">
+        <text class="seg-label">{{item.label}}</text>
+        <text class="seg-detail">{{item.detail}}</text>
+      </view>
+    </view>
+    <view class="markers">
+      <text wx:for="{{markers}}" wx:key="*this" class="marker">{{item}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <text class="card-title">袖子</text>
+    <canvas type="2d" id="sleeve" class="cv" style="width:{{sleeveW}}px;height:{{sleeveH}}px"></canvas>
+    <view class="markers">
+      <text wx:for="{{sleeveSummary}}" wx:key="*this" class="marker">{{item}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <text class="card-title">门襟花样网格</text>
+    <text class="card-sub">{{bandHoles}} · {{bandNote}}</text>
+    <scroll-view scroll-x>
+      <canvas type="2d" id="band" class="cv" style="width:{{bandW}}px;height:{{bandH}}px"></canvas>
+    </scroll-view>
+  </view>
+
+  <view class="legend">
+    <text class="legend-line">圆点 = 一次加针 · 竖线走到哪一行、圆点落在多少针，一眼核对</text>
+    <text class="legend-line">行号从下往上，第 1 行在最下面，和织的方向一致</text>
+  </view>
+
+  <button class="btn" bindtap="onCopyText">复制图解文字</button>
+</view>

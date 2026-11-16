@@ -85,7 +85,7 @@ Page({
       return;
     }
 
-    wx.showLoading({ title: '换算中' });
+    wx.showLoading({ title: '生成图解' });
 
     try {
       // ① 先换线：按你的密度重算全部针数（各部位独立换算、总数重新推导）
@@ -96,22 +96,27 @@ Page({
 
       // ② 再定尺寸：直接选原码，或按胸围反推一套新针数
       let target = pattern;
-      let label = this.data.selectedSize;
+      let size;
       if (custom) {
         const fit = core.fitByBust(pattern, bust);
         target = { ...pattern, sizes: [...pattern.sizes, fit.size] };
-        label = fit.size.label;
+        size = fit.size;
+      } else {
+        size = pattern.sizes.find((s) => s.label === this.data.selectedSize);
       }
+      if (!size) throw new Error('找不到所选尺码');
 
-      const tutorial = core.buildSaddleTutorial(target, label);
-      app.globalData.tutorial = tutorial;
+      // ③ 算行数节奏，交给图解页去画
+      const plan = core.planRows(target, size);
+      app.globalData.plan = { pattern: target, size, plan };
+      app.globalData.tutorial = core.buildSaddleTutorial(target, size.label);
 
       wx.hideLoading();
-      wx.navigateTo({ url: '/pages/tutorial/tutorial' });
+      wx.navigateTo({ url: '/pages/pattern/pattern' });
     } catch (err) {
       wx.hideLoading();
       wx.showModal({
-        title: '换算失败',
+        title: '生成失败',
         content: String(err && err.message ? err.message : err),
         showCancel: false,
       });

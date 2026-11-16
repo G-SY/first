@@ -87,6 +87,7 @@ __export(index_exports, {
   planRows: () => planRows,
   raglanSplit: () => raglanSplit,
   renderChart: () => renderChart,
+  renderSchematic: () => renderSchematic,
   renderTutorial: () => renderTutorial,
   rescaleBandRepeats: () => rescaleBandRepeats,
   rescaleRows: () => rescaleRows,
@@ -94,6 +95,7 @@ __export(index_exports, {
   rescaleStitches: () => rescaleStitches,
   rescaleToMany: () => rescaleToMany,
   rowsPerCm: () => rowsPerCm,
+  schematicToSvg: () => schematicToSvg,
   setCell: () => setCell,
   setCells: () => setCells,
   shortRowRows: () => shortRowRows,
@@ -101,6 +103,7 @@ __export(index_exports, {
   slantShoulderHeight: () => slantShoulderHeight,
   sleeveAtYoke: () => sleeveAtYoke,
   sleeveCapHeight: () => sleeveCapHeight,
+  sleeveSchematic: () => sleeveSchematic,
   sleeveWidth: () => sleeveWidth,
   splitShortRow: () => splitShortRow,
   stsPerCm: () => stsPerCm,
@@ -110,7 +113,8 @@ __export(index_exports, {
   toRows: () => toRows,
   toSts: () => toSts,
   validateSaddleCardigan: () => validateSaddleCardigan,
-  yokeRounds: () => yokeRounds
+  yokeRounds: () => yokeRounds,
+  yokeSchematic: () => yokeSchematic
 });
 module.exports = __toCommonJS(index_exports);
 
@@ -142,33 +146,33 @@ function toSts(cm, density, mode = "round") {
 function toRows(cm, density, mode = "round") {
   return applyRounding(cm * rowsPerCm(density), mode);
 }
-function alignDown(n, multiple) {
+function alignDown(n2, multiple) {
   if (multiple <= 0) throw new RangeError(`multiple 必须为正数，收到 ${multiple}`);
-  return n - n % multiple;
+  return n2 - n2 % multiple;
 }
-function alignUp(n, multiple) {
-  const down = alignDown(n, multiple);
-  return down === n ? n : down + multiple;
+function alignUp(n2, multiple) {
+  const down = alignDown(n2, multiple);
+  return down === n2 ? n2 : down + multiple;
 }
-function alignNearest(n, multiple) {
-  const down = alignDown(n, multiple);
-  return n - down <= multiple / 2 ? down : down + multiple;
+function alignNearest(n2, multiple) {
+  const down = alignDown(n2, multiple);
+  return n2 - down <= multiple / 2 ? down : down + multiple;
 }
-function alignParity(n, parity) {
+function alignParity(n2, parity) {
   const wantOdd = parity === "odd";
-  const isOdd = Math.abs(n % 2) === 1;
-  return wantOdd === isOdd ? n : n + 1;
+  const isOdd = Math.abs(n2 % 2) === 1;
+  return wantOdd === isOdd ? n2 : n2 + 1;
 }
 
 // src/core/distribute.ts
-function assertPositiveInt(n, name) {
-  if (!Number.isInteger(n) || n <= 0) {
-    throw new RangeError(`${name} 必须是正整数，收到 ${n}`);
+function assertPositiveInt(n2, name) {
+  if (!Number.isInteger(n2) || n2 <= 0) {
+    throw new RangeError(`${name} 必须是正整数，收到 ${n2}`);
   }
 }
-function assertNonNegativeInt(n, name) {
-  if (!Number.isInteger(n) || n < 0) {
-    throw new RangeError(`${name} 必须是非负整数，收到 ${n}`);
+function assertNonNegativeInt(n2, name) {
+  if (!Number.isInteger(n2) || n2 < 0) {
+    throw new RangeError(`${name} 必须是非负整数，收到 ${n2}`);
   }
 }
 function distribute(totalRows, totalChanges, interval = 2, remainderFirst = true) {
@@ -566,6 +570,7 @@ function rescaleBandRepeats(repeats, from, to) {
   return { from: repeats, to: newRepeats, physicalCm: cm };
 }
 function rescaleSaddleCardigan(pattern, to) {
+  var _a;
   const from = pattern.density;
   const details = {};
   const bandInfo = rescaleBandRepeats(pattern.bandRepeats, from, to);
@@ -617,12 +622,26 @@ function rescaleSaddleCardigan(pattern, to) {
     next.bodySts = bodyFromSlant(next);
     return next;
   });
+  const newRows = {};
+  for (const [label, r] of Object.entries((_a = pattern.rows) != null ? _a : {})) {
+    const rows = (v) => Math.max(1, rescaleRows(v, from, to, false).result);
+    newRows[label] = {
+      bodyEndRow: rows(r.bodyEndRow),
+      bottomRibRows: rows(r.bottomRibRows),
+      yokeEndRow: rows(r.yokeEndRow),
+      firstButtonholeRow: rows(r.firstButtonholeRow),
+      buttonholeSpacing: rows(r.buttonholeSpacing),
+      buttonholeCount: r.buttonholeCount,
+      // 袖口剩多少针是「针数」，不是行数
+      cuffSts: rescaleStitches(r.cuffSts, from, to).result
+    };
+  }
   return {
-    pattern: __spreadProps(__spreadValues({}, pattern), {
+    pattern: __spreadValues(__spreadProps(__spreadValues({}, pattern), {
       density: to,
       bandRepeats: bandInfo.to,
       sizes
-    }),
+    }), pattern.rows ? { rows: newRows } : {}),
     details
   };
 }
@@ -632,13 +651,13 @@ function rescaleToMany(pattern, targets) {
 
 // src/core/fit.ts
 var BUST_RANGE = { min: 60, max: 160 };
-function clamp(n, lo, hi) {
-  return Math.min(hi, Math.max(lo, n));
+function clamp(n2, lo, hi) {
+  return Math.min(hi, Math.max(lo, n2));
 }
-function alignMod4(n, target) {
-  const r = (n % 4 + 4) % 4;
+function alignMod4(n2, target) {
+  const r = (n2 % 4 + 4) % 4;
   const up = (target - r + 4) % 4;
-  return up <= 2 ? n + up : n - (4 - up);
+  return up <= 2 ? n2 + up : n2 - (4 - up);
 }
 function bustOf(pattern, size) {
   return (size.bodySts - size.band) / stsPerCm(pattern.density);
@@ -1513,7 +1532,7 @@ function chartToSvg(chart, opts = {}) {
   ${body}
 </svg>`;
 }
-var f = (n) => Math.round(n * 100) / 100;
+var f = (n2) => Math.round(n2 * 100) / 100;
 var escapeXml = (s) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]);
 
 // src/core/rows.ts
@@ -1585,3 +1604,196 @@ function planRows(pattern, size) {
 function planCm(pattern, rows) {
   return rows / rowsPerCm(pattern.density);
 }
+
+// src/core/schematic.ts
+var PALETTE2 = {
+  line: "#8B6F47",
+  axis: "#D9D0C4",
+  label: "#3D352C",
+  marker: "#C4756B",
+  dot: "#C4756B"
+};
+function yokeSchematic(size, plan, densityLabel) {
+  const segments = [
+    {
+      label: "后领短行",
+      rows: plan.shortRowRows,
+      fromSts: size.castOn,
+      toSts: size.shortRowEnd,
+      changes: plan.shortRowRows,
+      stepSts: 4,
+      everyRows: 1
+    },
+    {
+      label: "育克加针",
+      rows: plan.yokeRows,
+      fromSts: size.shortRowEnd,
+      toSts: size.afterYoke,
+      changes: plan.yokeRounds,
+      stepSts: 4,
+      everyRows: 2
+    },
+    {
+      label: "斜肩加针",
+      rows: plan.slantRows,
+      fromSts: size.afterYoke,
+      toSts: size.afterSlant,
+      changes: plan.slantRounds,
+      stepSts: 8,
+      everyRows: 2
+    }
+  ];
+  return {
+    title: "育克加减针图解",
+    subtitle: `${densityLabel} · 起针 ${size.castOn} → 分离前 ${size.afterSlant} 针 · 共 ${plan.shortRowRows + plan.yokeRows + plan.slantRows} 行`,
+    segments,
+    markers: [
+      { row: 1, text: "起针" },
+      { row: plan.shortRowRows + 1, text: "短行结束" },
+      { row: plan.shortRowRows + plan.yokeRows + 1, text: "育克结束 · 放斜肩记号圈" },
+      { row: plan.shortRowRows + plan.yokeRows + plan.slantRows, text: "斜肩结束 · 分离" }
+    ],
+    totalRows: plan.shortRowRows + plan.yokeRows + plan.slantRows,
+    maxSts: size.afterSlant,
+    minSts: size.castOn
+  };
+}
+function sleeveSchematic(size, plan, densityLabel) {
+  const plainBefore = plan.sleevePlainBefore;
+  const plainAfter = plan.sleevePlainAfter;
+  const decRows = plan.sleeveDecreaseTimes * plan.sleeveDecreaseEvery;
+  const totalRows = plainBefore + decRows + plainAfter + plan.cuffRibRows;
+  const segments = [
+    {
+      label: "平织",
+      rows: plainBefore,
+      fromSts: plan.sleevePickUp,
+      toSts: plan.sleevePickUp,
+      changes: 0,
+      stepSts: 0,
+      everyRows: 0
+    },
+    {
+      label: "袖下减针",
+      rows: decRows,
+      fromSts: plan.sleevePickUp,
+      toSts: plan.sleeveCuffSts,
+      changes: plan.sleeveDecreaseTimes,
+      stepSts: -2,
+      everyRows: plan.sleeveDecreaseEvery
+    },
+    {
+      label: "平织",
+      rows: plainAfter,
+      fromSts: plan.sleeveCuffSts,
+      toSts: plan.sleeveCuffSts,
+      changes: 0,
+      stepSts: 0,
+      everyRows: 0
+    },
+    {
+      label: "袖口罗纹",
+      rows: plan.cuffRibRows,
+      fromSts: plan.sleeveCuffSts,
+      toSts: plan.sleeveCuffSts,
+      changes: 0,
+      stepSts: 0,
+      everyRows: 0
+    }
+  ];
+  return {
+    title: "袖子减针图解",
+    subtitle: `${densityLabel} · 挑 ${plan.sleevePickUp} 针 → ${plan.sleeveCuffSts} 针 · 共 ${totalRows} 圈`,
+    segments,
+    markers: [
+      { row: 1, text: "腋下挑针" },
+      {
+        row: plainBefore + decRows,
+        text: `减针结束（剩 ${plan.sleeveCuffSts} 针）`
+      },
+      { row: totalRows, text: "换细针织袖口" }
+    ],
+    totalRows,
+    maxSts: plan.sleevePickUp,
+    minSts: plan.sleeveCuffSts
+  };
+}
+function renderSchematic(sch, opts = {}) {
+  var _a, _b, _c, _d, _e, _f;
+  const width = (_a = opts.width) != null ? _a : 320;
+  const height = (_b = opts.height) != null ? _b : 260;
+  const pad = (_c = opts.padding) != null ? _c : 42;
+  const colors = __spreadValues(__spreadValues({}, PALETTE2), (_d = opts.colors) != null ? _d : {});
+  const plotW = width - pad * 2;
+  const plotH = height - pad * 2;
+  const rows = Math.max(1, sch.totalRows);
+  const stsSpan = Math.max(1, sch.maxSts - sch.minSts);
+  const x = (sts2) => pad + (sts2 - sch.minSts) / stsSpan * plotW;
+  const y = (row2) => pad + plotH - row2 / rows * plotH;
+  const ops = [];
+  ops.push({ t: "line", x1: pad, y1: pad + plotH, x2: pad + plotW, y2: pad + plotH, width: 1, color: colors.axis });
+  ops.push({ t: "line", x1: pad, y1: pad, x2: pad, y2: pad + plotH, width: 1, color: colors.axis });
+  let row = 0;
+  let sts = (_f = (_e = sch.segments[0]) == null ? void 0 : _e.fromSts) != null ? _f : 0;
+  for (const seg of sch.segments) {
+    const segEndRow = row + seg.rows;
+    if (seg.changes <= 0) {
+      ops.push({ t: "line", x1: x(sts), y1: y(row), x2: x(sts), y2: y(segEndRow), width: 2, color: colors.line });
+    } else {
+      let curRow = row;
+      let curSts = sts;
+      for (let i = 0; i < seg.changes; i++) {
+        const atRow = curRow + seg.everyRows;
+        ops.push({ t: "line", x1: x(curSts), y1: y(curRow), x2: x(curSts), y2: y(atRow), width: 2, color: colors.line });
+        const nextSts = curSts + seg.stepSts;
+        ops.push({ t: "line", x1: x(curSts), y1: y(atRow), x2: x(nextSts), y2: y(atRow), width: 1.4, color: colors.line });
+        ops.push({ t: "circle", cx: x(nextSts), cy: y(atRow), r: 2.4, fill: true, color: colors.dot });
+        curSts = nextSts;
+        curRow = atRow;
+      }
+      if (curRow < segEndRow) {
+        ops.push({ t: "line", x1: x(curSts), y1: y(curRow), x2: x(curSts), y2: y(segEndRow), width: 2, color: colors.line });
+      }
+      sts = curSts;
+    }
+    row = segEndRow;
+    const midRow = row + segEndRow - seg.rows / 2;
+    ops.push({
+      t: "text",
+      x: x(sts) + 8,
+      y: y(midRow),
+      text: seg.label,
+      size: 10,
+      color: colors.label,
+      align: "left"
+    });
+  }
+  ops.push({ t: "text", x: pad - 6, y: y(1), text: "1", size: 9, color: colors.label, align: "right" });
+  ops.push({ t: "text", x: pad - 6, y: y(rows), text: String(rows), size: 9, color: colors.label, align: "right" });
+  ops.push({ t: "text", x: pad, y: pad + plotH + 14, text: String(sch.minSts), size: 9, color: colors.label, align: "center" });
+  ops.push({ t: "text", x: pad + plotW, y: pad + plotH + 14, text: String(sch.maxSts), size: 9, color: colors.label, align: "center" });
+  return { width, height, ops };
+}
+function schematicToSvg(sch, opts = {}) {
+  const r = renderSchematic(sch, opts);
+  const body = r.ops.map((op) => {
+    switch (op.t) {
+      case "line":
+        return `<line x1="${n(op.x1)}" y1="${n(op.y1)}" x2="${n(op.x2)}" y2="${n(op.y2)}" stroke="${op.color}" stroke-width="${op.width}"/>`;
+      case "poly":
+        return `<polyline points="${op.pts.map(([a, b]) => `${n(a)},${n(b)}`).join(" ")}" fill="none" stroke="${op.color}" stroke-width="1.4"/>`;
+      case "circle":
+        return `<circle cx="${n(op.cx)}" cy="${n(op.cy)}" r="${n(op.r)}" fill="${op.fill ? op.color : "none"}" stroke="${op.color}" stroke-width="1"/>`;
+      case "rect":
+        return `<rect x="${n(op.x)}" y="${n(op.y)}" width="${n(op.w)}" height="${n(op.h)}" fill="none" stroke="${op.color}" stroke-width="${op.width}"/>`;
+      case "text": {
+        const anchor = op.align === "center" ? "middle" : op.align === "right" ? "end" : "start";
+        return `<text x="${n(op.x)}" y="${n(op.y)}" font-size="${op.size}" fill="${op.color}" text-anchor="${anchor}" dominant-baseline="middle" font-family="sans-serif">${op.text}</text>`;
+      }
+    }
+  }).join("\n  ");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${r.width}" height="${r.height}" viewBox="0 0 ${r.width} ${r.height}">
+  ${body}
+</svg>`;
+}
+var n = (v) => Math.round(v * 100) / 100;

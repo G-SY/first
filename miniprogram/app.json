@@ -2,6 +2,7 @@
   "pages": [
     "pages/chart/chart",
     "pages/index/index",
+    "pages/pattern/pattern",
     "pages/tutorial/tutorial"
   ],
   "window": {

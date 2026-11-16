@@ -16,6 +16,7 @@ import { stsPerCm, rowsPerCm } from './density';
 import { alignNearest, alignParity, alignDown, alignUp } from './convert';
 import type { Rounding } from './convert';
 import type { SaddleCardigan, SaddleCardiganSize } from './garment';
+import type { SaddleRowBaseline } from './rows';
 import { castOnSum, bodyFromSlant } from './garment';
 
 function roundBy(v: number, mode: Rounding): number {
@@ -177,12 +178,30 @@ export function rescaleSaddleCardigan(
     return next;
   });
 
+  // 行数基准表存的也是「原密度下的行数」——换密度后同样的物理长度对应不同行数，
+  // 这张表必须一起缩放，否则衣长守恒（短行+育克+斜肩+身体）会当场破掉。
+  const newRows: Record<string, SaddleRowBaseline> = {};
+  for (const [label, r] of Object.entries(pattern.rows ?? {})) {
+    const rows = (v: number) => Math.max(1, rescaleRows(v, from, to, false).result);
+    newRows[label] = {
+      bodyEndRow: rows(r.bodyEndRow),
+      bottomRibRows: rows(r.bottomRibRows),
+      yokeEndRow: rows(r.yokeEndRow),
+      firstButtonholeRow: rows(r.firstButtonholeRow),
+      buttonholeSpacing: rows(r.buttonholeSpacing),
+      buttonholeCount: r.buttonholeCount,
+      // 袖口剩多少针是「针数」，不是行数
+      cuffSts: rescaleStitches(r.cuffSts, from, to).result,
+    };
+  }
+
   return {
     pattern: {
       ...pattern,
       density: to,
       bandRepeats: bandInfo.to,
       sizes,
+      ...(pattern.rows ? { rows: newRows } : {}),
     },
     details,
   };
