@@ -1,12 +1,12 @@
 {
   "pages": [
-    "pages/chart/chart",
     "pages/index/index",
     "pages/pattern/pattern",
+    "pages/chart/chart",
     "pages/tutorial/tutorial"
   ],
   "window": {
-    "navigationBarTitleText": "编织图解",
+    "navigationBarTitleText": "毛线编织图解",
     "navigationBarBackgroundColor": "#8B6F47",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#F7F3ED",
