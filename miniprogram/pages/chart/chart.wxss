@@ -1,0 +1,29 @@
+.page { padding: 32rpx; background: #F7F3ED; min-height: 100vh; }
+
+.head { margin-bottom: 24rpx; }
+.title { display: block; font-size: 38rpx; font-weight: 700; color: #3D352C; }
+.meta { display: block; font-size: 24rpx; color: #8C8378; margin-top: 10rpx; }
+
+.canvas-wrap {
+  background: #FFFFFF;
+  border-radius: 18rpx;
+  padding: 20rpx;
+  white-space: nowrap;
+}
+.chart-canvas { display: block; }
+
+.tip {
+  margin-top: 20rpx;
+  font-size: 26rpx;
+  color: #8B6F47;
+  text-align: center;
+}
+
+.legend {
+  margin-top: 28rpx;
+  padding: 24rpx;
+  background: #FFFFFF;
+  border-radius: 18rpx;
+}
+.legend-title { display: block; font-size: 24rpx; color: #3D352C; font-weight: 600; }
+.legend-item { display: block; font-size: 22rpx; color: #8C8378; margin-top: 12rpx; line-height: 1.7; }

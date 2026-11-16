@@ -20,6 +20,7 @@
  */
 
 import type { Density } from './density';
+import type { SaddleRowBaseline } from './rows';
 
 /** 单个尺码的完整针数账本 */
 export interface SaddleCardiganSize {
@@ -34,6 +35,12 @@ export interface SaddleCardiganSize {
   shoulder: number;
   /** 后背片针数 */
   back: number;
+  /**
+   * 后领短行做完、开始育克时的总针数。
+   * 短行每次加 4 针（前片每侧 +1、后背 +2），所以
+   * 短行行数 = (shortRowEnd - castOn) / 4，全段行数由此可推。
+   */
+  shortRowEnd: number;
   /** 育克结束、尚未放斜肩记号圈时的总针数 */
   afterYoke: number;
   /** 斜肩加针结束时的总针数 */
@@ -66,12 +73,47 @@ export interface SaddleCardigan {
   /** 门襟 1下1上 的重复次数，9 针门襟 = 1 边针 + 2×4 */
   bandRepeats: number;
   sizes: SaddleCardiganSize[];
+  /**
+   * 每个尺码的行数基准（只存从针数推不出来的部分）。
+   * 与 sizes 按 label 对应；缺失时无法推算行数节奏。
+   */
+  rows?: Record<string, SaddleRowBaseline>;
 }
 
 export interface ValidationIssue {
   code: string;
   size?: string;
   message: string;
+}
+
+/** 短行行数：每次加 4 针 */
+export function shortRowRows(s: SaddleCardiganSize): number {
+  return (s.shortRowEnd - s.castOn) / 4;
+}
+
+/** 育克加针轮数：每 2 行加 4 针 */
+export function yokeRounds(s: SaddleCardiganSize): number {
+  return (s.afterYoke - s.shortRowEnd) / 4;
+}
+
+/** 斜肩加针轮数：每 2 行加 8 针（4 条斜肩线两侧各 1 针） */
+export function slantRounds(s: SaddleCardiganSize): number {
+  return (s.afterSlant - s.afterYoke) / 8;
+}
+
+/** 短行结束后的前片针数（单侧）：每次短行 +1 */
+export function frontAfterShortRows(s: SaddleCardiganSize): number {
+  return s.front + shortRowRows(s);
+}
+
+/** 短行结束后的后背针数：每次短行 +2 */
+export function backAfterShortRows(s: SaddleCardiganSize): number {
+  return s.back + shortRowRows(s) * 2;
+}
+
+/** 育克结束时的袖子针数（单只）：育克加针全加在袖子两侧 */
+export function sleeveAtYoke(s: SaddleCardiganSize): number {
+  return (s.afterYoke - s.band * 2 - frontAfterShortRows(s) * 2 - backAfterShortRows(s)) / 2;
 }
 
 /** 起针分解：2×门襟 + 2×前片 + 2×肩 + 后背 */
@@ -138,6 +180,44 @@ export function validateSaddleCardigan(p: SaddleCardigan): ValidationIssue[] {
         message: `分离后身体应为 ${body} 针，与声明的 ${s.bodySts} 针不符`,
       });
     }
+
+    // 以下三条校验的是**行数节奏能否落地**——针数对了但加针次数不是整数，
+    // 说明这组数据抄错了（原图解 3 码的育克末就踩过这个坑）。
+    const yokeDelta = s.afterYoke - s.shortRowEnd;
+    if (yokeDelta <= 0 || yokeDelta % 4 !== 0) {
+      issues.push({
+        code: 'YOKE_ROUNDS',
+        size: s.label,
+        message: `育克加针 ${yokeDelta} 针不是 4 的倍数，除不尽（每轮加 4 针）`,
+      });
+    }
+
+    const slantDelta = s.afterSlant - s.afterYoke;
+    if (slantDelta <= 0 || slantDelta % 8 !== 0) {
+      issues.push({
+        code: 'SLANT_ROUNDS',
+        size: s.label,
+        message: `斜肩加针 ${slantDelta} 针不是 8 的倍数，除不尽（每轮加 8 针）`,
+      });
+    }
+
+    const shortDelta = s.shortRowEnd - s.castOn;
+    if (shortDelta <= 0 || shortDelta % 4 !== 0) {
+      issues.push({
+        code: 'SHORT_ROW_ROWS',
+        size: s.label,
+        message: `短行加针 ${shortDelta} 针不是 4 的倍数（每次短行加 4 针）`,
+      });
+    }
+
+    const sleeve = sleeveAtYoke(s);
+    if (!Number.isInteger(sleeve) || sleeve <= 0) {
+      issues.push({
+        code: 'YOKE_SLEEVE',
+        size: s.label,
+        message: `育克末袖子针数 ${sleeve} 不是正整数，育克分解对不上`,
+      });
+    }
   }
 
   return issues;
@@ -151,6 +231,37 @@ export const NA_YI_JIAN_CARDIGAN: SaddleCardigan = {
   name: '那一件开衫',
   density: { stsPer10cm: 15, rowsPer10cm: 20 },
   bandRepeats: 4,
+  // 行数基准来自原图解正文（编织说明页 5-10），只存推不出来的那些：
+  // 「短行 + 育克 + 斜肩 + 身体」三段恒为 107 行，见 rows.ts
+  rows: {
+    '1': {
+      bodyEndRow: 97,
+      bottomRibRows: 9,
+      yokeEndRow: 22,
+      firstButtonholeRow: 12,
+      buttonholeSpacing: 18,
+      buttonholeCount: 6,
+      cuffSts: 44,
+    },
+    '2': {
+      bodyEndRow: 95,
+      bottomRibRows: 9,
+      yokeEndRow: 24,
+      firstButtonholeRow: 10,
+      buttonholeSpacing: 18,
+      buttonholeCount: 6,
+      cuffSts: 49,
+    },
+    '3': {
+      bodyEndRow: 93,
+      bottomRibRows: 9,
+      yokeEndRow: 26,
+      firstButtonholeRow: 8,
+      buttonholeSpacing: 18,
+      buttonholeCount: 6,
+      cuffSts: 54,
+    },
+  },
   sizes: [
     {
       label: '1',
@@ -159,6 +270,7 @@ export const NA_YI_JIAN_CARDIGAN: SaddleCardigan = {
       front: 14,
       shoulder: 7,
       back: 31,
+      shortRowEnd: 131,
       afterYoke: 175,
       afterSlant: 263,
       slantFront: 34,
@@ -176,6 +288,7 @@ export const NA_YI_JIAN_CARDIGAN: SaddleCardigan = {
       front: 14,
       shoulder: 7,
       back: 31,
+      shortRowEnd: 139,
       afterYoke: 187,
       afterSlant: 283,
       slantFront: 37,
@@ -193,7 +306,8 @@ export const NA_YI_JIAN_CARDIGAN: SaddleCardigan = {
       front: 14,
       shoulder: 7,
       back: 31,
-      afterYoke: 213,
+      shortRowEnd: 147,
+      afterYoke: 199,
       afterSlant: 303,
       slantFront: 40,
       slantSleeve: 59,

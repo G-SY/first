@@ -1,10 +1,11 @@
 {
   "pages": [
+    "pages/chart/chart",
     "pages/index/index",
     "pages/tutorial/tutorial"
   ],
   "window": {
-    "navigationBarTitleText": "毛线编织换算",
+    "navigationBarTitleText": "编织图解",
     "navigationBarBackgroundColor": "#8B6F47",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#F7F3ED",

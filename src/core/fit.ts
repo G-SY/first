@@ -23,6 +23,13 @@ function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
 }
 
+/** 把 n 微调到 mod 4 余数为 target 的最近值（最多差 2 针） */
+function alignMod4(n: number, target: number): number {
+  const r = ((n % 4) + 4) % 4;
+  const up = (target - r + 4) % 4; // 需要加多少
+  return up <= 2 ? n + up : n - (4 - up);
+}
+
 /** 反推某个尺码对应的成衣胸围 */
 export function bustOf(pattern: SaddleCardigan, size: SaddleCardiganSize): number {
   return (size.bodySts - size.band) / stsPerCm(pattern.density);
@@ -58,15 +65,16 @@ export function fitByBust(pattern: SaddleCardigan, bustCm: number): BustFit {
 
   const perCm = stsPerCm(pattern.density);
   const band = first.band;
+  const castOn = first.castOn;
 
   // 身体针数 = 胸围针数 + 门襟重叠针数（门襟是叠合的，不计入围度）
-  const bodySts = Math.round(bustCm * perCm) + band;
+  const bodyRaw = Math.round(bustCm * perCm) + band;
 
   // 基准尺码：身体针数最接近的那个
   const base = pattern.sizes.reduce((best, cur) =>
-    Math.abs(cur.bodySts - bodySts) < Math.abs(best.bodySts - bodySts) ? cur : best,
+    Math.abs(cur.bodySts - bodyRaw) < Math.abs(best.bodySts - bodyRaw) ? cur : best,
   );
-  const k = bodySts / base.bodySts;
+  const k = bodyRaw / base.bodySts;
   const baseBust = (base.bodySts - band) / perCm;
 
   // 袖壮按身体同比例放大；腋下加针每 10cm 胸围微调 1 针
@@ -77,12 +85,33 @@ export function fitByBust(pattern: SaddleCardigan, bustCm: number): BustFit {
     8,
   );
 
+  // ★ 数论约束：起针 castOn 与短行每次 +4，决定了「斜肩末 − 起针」必须是 4 的倍数；
+  //   而斜肩末 = 身体 + 2×袖壮 − 2×腋下，所以身体针数只能取特定余数（mod 4）。
+  //   原图解三码恰好都满足，这里显式对齐，最多微调 ±2 针（≈1.3cm）。
+  const wantMod = (((castOn - 2 * sleeveOnHold + 2 * underarmCastOn) % 4) + 4) % 4;
+  const bodySts = alignMod4(bodyRaw, wantMod);
+
   const afterSlant = bodySts + sleeveOnHold * 2 - underarmCastOn * 2;
 
-  // 育克末按比例缩放。
-  // 这里**不做取偶**：原图解 175/187/213 三个数本身就奇数偶数混杂，
-  // 强行取偶会让基准尺码处复现不出来，反而引入误差。
-  const afterYoke = Math.round((base.afterYoke * afterSlant) / base.afterSlant);
+  // 短行只跟后领落差有关，不随胸围变
+  const shortRowRows = (base.shortRowEnd - base.castOn) / 4;
+  const shortRowEnd = castOn + shortRowRows * 4;
+
+  // 育克 + 斜肩 = 总轮数；斜肩每轮加 8 针（占 2 个「4 针单位」），
+  // 所以 总轮数 = 育克轮数 + 2 × 斜肩轮数，育克轮数必须与总轮数同奇偶。
+  const totalRounds = (afterSlant - shortRowEnd) / 4;
+  const baseTotalRounds = (base.afterSlant - base.shortRowEnd) / 4;
+  const baseYokeRounds = (base.afterYoke - base.shortRowEnd) / 4;
+
+  let yokeRounds = Math.round((baseYokeRounds * totalRounds) / baseTotalRounds);
+  if ((totalRounds - yokeRounds) % 2 !== 0) {
+    // 与总轮数奇偶不同，退一格更接近原版型的比例
+    yokeRounds -= 1;
+  }
+  yokeRounds = clamp(yokeRounds, 1, totalRounds - 2);
+  const slantRounds = (totalRounds - yokeRounds) / 2;
+
+  const afterYoke = shortRowEnd + 4 * yokeRounds;
 
   const slantSts = base.slantSts;
   const slantFront = Math.max(1, Math.round(base.slantFront * k));
@@ -96,11 +125,12 @@ export function fitByBust(pattern: SaddleCardigan, bustCm: number): BustFit {
 
   const size: SaddleCardiganSize = {
     label: `${Math.round(bustCm)}cm`,
-    castOn: base.castOn,
+    castOn,
     band,
     front: base.front,
     shoulder: base.shoulder,
     back: base.back,
+    shortRowEnd,
     afterYoke,
     afterSlant,
     slantFront,

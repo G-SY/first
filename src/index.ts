@@ -15,3 +15,6 @@ export * from './core/rescale';
 export * from './core/fit';
 export * from './core/construction';
 export * from './core/tutorial';
+export * from './core/symbols';
+export * from './core/chart';
+export * from './core/rows';

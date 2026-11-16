@@ -80,11 +80,12 @@ describe('fit —— 按成衣胸围反推针数', () => {
 
   it('98cm 这种原图解没有的尺寸也能给出合理结果', () => {
     const { size, actualBustCm, baseLabel } = fitByBust(P, 98);
-    expect(actualBustCm).toBeCloseTo(98, 0);
-    // 98cm 更接近 2 码（114.7）还是 1 码（105.3）？看身体针数离谁近
+    // 起针 91 是奇数，短行每次 +4 不改奇偶，所以身体针数只能落在特定 mod 4 余数上，
+    // 实际胸围与目标最多差 2 针（≈1.3cm）——这是原理性上限，不是精度不足。
+    expect(Math.abs(actualBustCm - 98)).toBeLessThanOrEqual(1.4);
     expect(['1', '2']).toContain(baseLabel);
-    // 身体针数 = round(98 × 1.5) + 9 = 156
-    expect(size.bodySts).toBe(156);
+    // 身体针数 = round(98 × 1.5) + 9 = 156，再对齐到 mod 4 → 155
+    expect(size.bodySts).toBe(155);
     expect(afterSlantSum(size)).toBe(size.afterSlant);
   });
 
@@ -100,8 +101,8 @@ describe('fit —— 按成衣胸围反推针数', () => {
     for (const bust of [92, 100, 110]) {
       const { size, actualBustCm } = fitByBust(rescaled, bust);
       expect(check(rescaled, size)).toEqual([]);
-      // 密度变了，但同样的胸围必须还是同样的成品尺寸
-      expect(Math.abs(actualBustCm - bust)).toBeLessThanOrEqual(0.5);
+      // 密度变了，但同样的胸围必须还是同样的成品尺寸（mod 4 对齐带来 ≤2 针误差）
+      expect(Math.abs(actualBustCm - bust)).toBeLessThanOrEqual(1.4);
       // 18 针/cm 更密，同一胸围需要更多针
       expect(size.bodySts).toBeGreaterThan(fitByBust(P, bust).size.bodySts);
     }

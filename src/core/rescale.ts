@@ -16,7 +16,7 @@ import { stsPerCm, rowsPerCm } from './density';
 import { alignNearest, alignParity, alignDown, alignUp } from './convert';
 import type { Rounding } from './convert';
 import type { SaddleCardigan, SaddleCardiganSize } from './garment';
-import { castOnSum, afterSlantSum, bodyFromSlant } from './garment';
+import { castOnSum, bodyFromSlant } from './garment';
 
 function roundBy(v: number, mode: Rounding): number {
   if (mode === 'floor') return Math.floor(v);
@@ -128,9 +128,19 @@ export function rescaleSaddleCardigan(
     const back = conv('back', s.back);
     const slantFront = conv('slantFront', s.slantFront);
     const slantSleeve = conv('slantSleeve', s.slantSleeve);
-    const slantBack = conv('slantBack', s.slantBack);
     const sleeveOnHold = conv('sleeveOnHold', s.sleeveOnHold);
     const underarm = conv('underarmCastOn', s.underarmCastOn);
+
+    // 行数节奏也要跟着密度走：同一段物理高度，在新密度下对应不同的行数。
+    // 短行每次加 4 针 → 行数直接就是加针次数；
+    // 育克与斜肩每 2 行一轮 → 行数必须取偶，否则最后一轮加针落不满。
+    const shortRowRowsOld = (s.shortRowEnd - s.castOn) / 4;
+    const yokeRowsOld = ((s.afterYoke - s.shortRowEnd) / 4) * 2;
+    const slantRowsOld = ((s.afterSlant - s.afterYoke) / 8) * 2;
+
+    const shortRowRowsNew = Math.max(1, rescaleRows(shortRowRowsOld, from, to, false).result);
+    const yokeRowsNew = Math.max(2, alignParity(rescaleRows(yokeRowsOld, from, to).result, 'even'));
+    const slantRowsNew = Math.max(2, alignParity(rescaleRows(slantRowsOld, from, to).result, 'even'));
 
     const next: SaddleCardiganSize = {
       label: s.label,
@@ -138,27 +148,31 @@ export function rescaleSaddleCardigan(
       front,
       shoulder,
       back,
+      shortRowEnd: 0,
+      afterYoke: 0,
+      afterSlant: 0,
       slantFront,
       slantSleeve,
-      slantBack,
+      slantBack: 0,
       sleeveOnHold,
       underarmCastOn: underarm,
       underarmPickUp: s.underarmPickUp,
       slantSts: s.slantSts, // 斜肩针是结构针，不随密度缩放
       castOn: 0,
-      afterYoke: 0,
-      afterSlant: 0,
       bodySts: 0,
     };
 
-    // 三个总数全部重新推导，保证内部自洽
+    // 全部总数按「起针 → 短行 → 育克 → 斜肩」的加针节奏重新推导，
+    // 保证每一段的加针次数都是整数，不会出现「最后一轮加不完」。
     next.castOn = castOnSum(next);
-    next.afterSlant = afterSlantSum(next);
-    next.bodySts = bodyFromSlant(next);
+    next.shortRowEnd = next.castOn + 4 * shortRowRowsNew;
+    next.afterYoke = next.shortRowEnd + 4 * (yokeRowsNew / 2);
+    next.afterSlant = next.afterYoke + 8 * (slantRowsNew / 2);
 
-    // 育克末总数只知道结果、没有部位明细，按密度比例整体缩放
-    const yokeRatio = stsPerCm(to) / stsPerCm(from);
-    next.afterYoke = Math.round(s.afterYoke * yokeRatio);
+    // 后背吸收取整误差，让斜肩末各部位合计精确等于总数
+    next.slantBack =
+      next.afterSlant - (next.band * 2 + slantFront * 2 + slantSleeve * 2 + next.slantSts * 4);
+    next.bodySts = bodyFromSlant(next);
 
     return next;
   });

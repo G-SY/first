@@ -39,6 +39,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var index_exports = {};
 __export(index_exports, {
   BUST_RANGE: () => BUST_RANGE,
+  KNIT_SYMBOLS: () => KNIT_SYMBOLS,
   NA_YI_JIAN_CARDIGAN: () => NA_YI_JIAN_CARDIGAN,
   RAGLAN_CARDIGAN: () => RAGLAN_CARDIGAN,
   SADDLE_CARDIGAN: () => SADDLE_CARDIGAN,
@@ -50,6 +51,7 @@ __export(index_exports, {
   alignUp: () => alignUp,
   armholeDepth: () => armholeDepth,
   armholeStraight: () => armholeStraight,
+  backAfterShortRows: () => backAfterShortRows,
   backNeckWidth: () => backNeckWidth,
   bodyFromSlant: () => bodyFromSlant,
   buildSaddleTutorial: () => buildSaddleTutorial,
@@ -58,21 +60,33 @@ __export(index_exports, {
   buttonBandStitches: () => buttonBandStitches,
   buttonholeRows: () => buttonholeRows,
   castOnSum: () => castOnSum,
+  chartFromRows: () => chartFromRows,
+  chartToSvg: () => chartToSvg,
   checkSupport: () => checkSupport,
+  createChart: () => createChart,
   densityFromGauge: () => densityFromGauge,
   describeDensity: () => describeDensity,
+  describeRow: () => describeRow,
   describeSize: () => describeSize,
   distribute: () => distribute,
   easeMidpoint: () => easeMidpoint,
   easeRange: () => easeRange,
+  fillRow: () => fillRow,
   fitByBust: () => fitByBust,
   formatDistribution: () => formatDistribution,
   formatShortRow: () => formatShortRow,
+  frontAfterShortRows: () => frontAfterShortRows,
+  getCell: () => getCell,
+  getSymbol: () => getSymbol,
+  inBounds: () => inBounds,
   isSupported: () => isSupported,
   neckCastOnFactor: () => neckCastOnFactor,
   phaseTitles: () => phaseTitles,
   phasesFor: () => phasesFor,
+  planCm: () => planCm,
+  planRows: () => planRows,
   raglanSplit: () => raglanSplit,
+  renderChart: () => renderChart,
   renderTutorial: () => renderTutorial,
   rescaleBandRepeats: () => rescaleBandRepeats,
   rescaleRows: () => rescaleRows,
@@ -80,16 +94,23 @@ __export(index_exports, {
   rescaleStitches: () => rescaleStitches,
   rescaleToMany: () => rescaleToMany,
   rowsPerCm: () => rowsPerCm,
+  setCell: () => setCell,
+  setCells: () => setCells,
+  shortRowRows: () => shortRowRows,
+  slantRounds: () => slantRounds,
   slantShoulderHeight: () => slantShoulderHeight,
+  sleeveAtYoke: () => sleeveAtYoke,
   sleeveCapHeight: () => sleeveCapHeight,
   sleeveWidth: () => sleeveWidth,
   splitShortRow: () => splitShortRow,
   stsPerCm: () => stsPerCm,
   suggestMaxStep: () => suggestMaxStep,
+  symbolGroups: () => symbolGroups,
   toNotation: () => toNotation,
   toRows: () => toRows,
   toSts: () => toSts,
-  validateSaddleCardigan: () => validateSaddleCardigan
+  validateSaddleCardigan: () => validateSaddleCardigan,
+  yokeRounds: () => yokeRounds
 });
 module.exports = __toCommonJS(index_exports);
 
@@ -319,6 +340,24 @@ function buttonholeRows(count, spacing, firstRow) {
 }
 
 // src/core/garment.ts
+function shortRowRows(s) {
+  return (s.shortRowEnd - s.castOn) / 4;
+}
+function yokeRounds(s) {
+  return (s.afterYoke - s.shortRowEnd) / 4;
+}
+function slantRounds(s) {
+  return (s.afterSlant - s.afterYoke) / 8;
+}
+function frontAfterShortRows(s) {
+  return s.front + shortRowRows(s);
+}
+function backAfterShortRows(s) {
+  return s.back + shortRowRows(s) * 2;
+}
+function sleeveAtYoke(s) {
+  return (s.afterYoke - s.band * 2 - frontAfterShortRows(s) * 2 - backAfterShortRows(s)) / 2;
+}
 function castOnSum(s) {
   return s.band * 2 + s.front * 2 + s.shoulder * 2 + s.back;
 }
@@ -366,6 +405,38 @@ function validateSaddleCardigan(p) {
         message: `分离后身体应为 ${body} 针，与声明的 ${s.bodySts} 针不符`
       });
     }
+    const yokeDelta = s.afterYoke - s.shortRowEnd;
+    if (yokeDelta <= 0 || yokeDelta % 4 !== 0) {
+      issues.push({
+        code: "YOKE_ROUNDS",
+        size: s.label,
+        message: `育克加针 ${yokeDelta} 针不是 4 的倍数，除不尽（每轮加 4 针）`
+      });
+    }
+    const slantDelta = s.afterSlant - s.afterYoke;
+    if (slantDelta <= 0 || slantDelta % 8 !== 0) {
+      issues.push({
+        code: "SLANT_ROUNDS",
+        size: s.label,
+        message: `斜肩加针 ${slantDelta} 针不是 8 的倍数，除不尽（每轮加 8 针）`
+      });
+    }
+    const shortDelta = s.shortRowEnd - s.castOn;
+    if (shortDelta <= 0 || shortDelta % 4 !== 0) {
+      issues.push({
+        code: "SHORT_ROW_ROWS",
+        size: s.label,
+        message: `短行加针 ${shortDelta} 针不是 4 的倍数（每次短行加 4 针）`
+      });
+    }
+    const sleeve = sleeveAtYoke(s);
+    if (!Number.isInteger(sleeve) || sleeve <= 0) {
+      issues.push({
+        code: "YOKE_SLEEVE",
+        size: s.label,
+        message: `育克末袖子针数 ${sleeve} 不是正整数，育克分解对不上`
+      });
+    }
   }
   return issues;
 }
@@ -373,6 +444,37 @@ var NA_YI_JIAN_CARDIGAN = {
   name: "那一件开衫",
   density: { stsPer10cm: 15, rowsPer10cm: 20 },
   bandRepeats: 4,
+  // 行数基准来自原图解正文（编织说明页 5-10），只存推不出来的那些：
+  // 「短行 + 育克 + 斜肩 + 身体」三段恒为 107 行，见 rows.ts
+  rows: {
+    "1": {
+      bodyEndRow: 97,
+      bottomRibRows: 9,
+      yokeEndRow: 22,
+      firstButtonholeRow: 12,
+      buttonholeSpacing: 18,
+      buttonholeCount: 6,
+      cuffSts: 44
+    },
+    "2": {
+      bodyEndRow: 95,
+      bottomRibRows: 9,
+      yokeEndRow: 24,
+      firstButtonholeRow: 10,
+      buttonholeSpacing: 18,
+      buttonholeCount: 6,
+      cuffSts: 49
+    },
+    "3": {
+      bodyEndRow: 93,
+      bottomRibRows: 9,
+      yokeEndRow: 26,
+      firstButtonholeRow: 8,
+      buttonholeSpacing: 18,
+      buttonholeCount: 6,
+      cuffSts: 54
+    }
+  },
   sizes: [
     {
       label: "1",
@@ -381,6 +483,7 @@ var NA_YI_JIAN_CARDIGAN = {
       front: 14,
       shoulder: 7,
       back: 31,
+      shortRowEnd: 131,
       afterYoke: 175,
       afterSlant: 263,
       slantFront: 34,
@@ -398,6 +501,7 @@ var NA_YI_JIAN_CARDIGAN = {
       front: 14,
       shoulder: 7,
       back: 31,
+      shortRowEnd: 139,
       afterYoke: 187,
       afterSlant: 283,
       slantFront: 37,
@@ -415,7 +519,8 @@ var NA_YI_JIAN_CARDIGAN = {
       front: 14,
       shoulder: 7,
       back: 31,
-      afterYoke: 213,
+      shortRowEnd: 147,
+      afterYoke: 199,
       afterSlant: 303,
       slantFront: 40,
       slantSleeve: 59,
@@ -476,33 +581,40 @@ function rescaleSaddleCardigan(pattern, to) {
     const back = conv("back", s.back);
     const slantFront = conv("slantFront", s.slantFront);
     const slantSleeve = conv("slantSleeve", s.slantSleeve);
-    const slantBack = conv("slantBack", s.slantBack);
     const sleeveOnHold = conv("sleeveOnHold", s.sleeveOnHold);
     const underarm = conv("underarmCastOn", s.underarmCastOn);
+    const shortRowRowsOld = (s.shortRowEnd - s.castOn) / 4;
+    const yokeRowsOld = (s.afterYoke - s.shortRowEnd) / 4 * 2;
+    const slantRowsOld = (s.afterSlant - s.afterYoke) / 8 * 2;
+    const shortRowRowsNew = Math.max(1, rescaleRows(shortRowRowsOld, from, to, false).result);
+    const yokeRowsNew = Math.max(2, alignParity(rescaleRows(yokeRowsOld, from, to).result, "even"));
+    const slantRowsNew = Math.max(2, alignParity(rescaleRows(slantRowsOld, from, to).result, "even"));
     const next = {
       label: s.label,
       band: newBand,
       front,
       shoulder,
       back,
+      shortRowEnd: 0,
+      afterYoke: 0,
+      afterSlant: 0,
       slantFront,
       slantSleeve,
-      slantBack,
+      slantBack: 0,
       sleeveOnHold,
       underarmCastOn: underarm,
       underarmPickUp: s.underarmPickUp,
       slantSts: s.slantSts,
       // 斜肩针是结构针，不随密度缩放
       castOn: 0,
-      afterYoke: 0,
-      afterSlant: 0,
       bodySts: 0
     };
     next.castOn = castOnSum(next);
-    next.afterSlant = afterSlantSum(next);
+    next.shortRowEnd = next.castOn + 4 * shortRowRowsNew;
+    next.afterYoke = next.shortRowEnd + 4 * (yokeRowsNew / 2);
+    next.afterSlant = next.afterYoke + 8 * (slantRowsNew / 2);
+    next.slantBack = next.afterSlant - (next.band * 2 + slantFront * 2 + slantSleeve * 2 + next.slantSts * 4);
     next.bodySts = bodyFromSlant(next);
-    const yokeRatio = stsPerCm(to) / stsPerCm(from);
-    next.afterYoke = Math.round(s.afterYoke * yokeRatio);
     return next;
   });
   return {
@@ -523,6 +635,11 @@ var BUST_RANGE = { min: 60, max: 160 };
 function clamp(n, lo, hi) {
   return Math.min(hi, Math.max(lo, n));
 }
+function alignMod4(n, target) {
+  const r = (n % 4 + 4) % 4;
+  const up = (target - r + 4) % 4;
+  return up <= 2 ? n + up : n - (4 - up);
+}
 function bustOf(pattern, size) {
   return (size.bodySts - size.band) / stsPerCm(pattern.density);
 }
@@ -540,11 +657,12 @@ function fitByBust(pattern, bustCm) {
   if (!first) throw new RangeError("这份图解没有尺码数据，无法按胸围反推");
   const perCm = stsPerCm(pattern.density);
   const band = first.band;
-  const bodySts = Math.round(bustCm * perCm) + band;
+  const castOn = first.castOn;
+  const bodyRaw = Math.round(bustCm * perCm) + band;
   const base = pattern.sizes.reduce(
-    (best, cur) => Math.abs(cur.bodySts - bodySts) < Math.abs(best.bodySts - bodySts) ? cur : best
+    (best, cur) => Math.abs(cur.bodySts - bodyRaw) < Math.abs(best.bodySts - bodyRaw) ? cur : best
   );
-  const k = bodySts / base.bodySts;
+  const k = bodyRaw / base.bodySts;
   const baseBust = (base.bodySts - band) / perCm;
   const sleeveOnHold = Math.max(1, Math.round(base.sleeveOnHold * k));
   const underarmCastOn = clamp(
@@ -552,8 +670,21 @@ function fitByBust(pattern, bustCm) {
     2,
     8
   );
+  const wantMod = ((castOn - 2 * sleeveOnHold + 2 * underarmCastOn) % 4 + 4) % 4;
+  const bodySts = alignMod4(bodyRaw, wantMod);
   const afterSlant = bodySts + sleeveOnHold * 2 - underarmCastOn * 2;
-  const afterYoke = Math.round(base.afterYoke * afterSlant / base.afterSlant);
+  const shortRowRows2 = (base.shortRowEnd - base.castOn) / 4;
+  const shortRowEnd = castOn + shortRowRows2 * 4;
+  const totalRounds = (afterSlant - shortRowEnd) / 4;
+  const baseTotalRounds = (base.afterSlant - base.shortRowEnd) / 4;
+  const baseYokeRounds = (base.afterYoke - base.shortRowEnd) / 4;
+  let yokeRounds2 = Math.round(baseYokeRounds * totalRounds / baseTotalRounds);
+  if ((totalRounds - yokeRounds2) % 2 !== 0) {
+    yokeRounds2 -= 1;
+  }
+  yokeRounds2 = clamp(yokeRounds2, 1, totalRounds - 2);
+  const slantRounds2 = (totalRounds - yokeRounds2) / 2;
+  const afterYoke = shortRowEnd + 4 * yokeRounds2;
   const slantSts = base.slantSts;
   const slantFront = Math.max(1, Math.round(base.slantFront * k));
   const slantSleeve = sleeveOnHold;
@@ -563,11 +694,12 @@ function fitByBust(pattern, bustCm) {
   }
   const size = {
     label: `${Math.round(bustCm)}cm`,
-    castOn: base.castOn,
+    castOn,
     band,
     front: base.front,
     shoulder: base.shoulder,
     back: base.back,
+    shortRowEnd,
     afterYoke,
     afterSlant,
     slantFront,
@@ -870,9 +1002,9 @@ function renderTutorial(t) {
   out.push("");
   t.sections.forEach((s, i) => {
     out.push(`【${i + 1}. ${s.title}】`);
-    for (const line of s.lines) {
-      const mark = line.kind === "checkpoint" ? "✓ " : line.kind === "note" ? "※ " : "";
-      out.push(`  ${mark}${line.text}`);
+    for (const line2 of s.lines) {
+      const mark = line2.kind === "checkpoint" ? "✓ " : line2.kind === "note" ? "※ " : "";
+      out.push(`  ${mark}${line2.text}`);
     }
     if (s.missing.length > 0) {
       out.push(`  （待补充：${s.missing.join("、")}）`);
@@ -880,4 +1012,576 @@ function renderTutorial(t) {
     out.push("");
   });
   return out.join("\n");
+}
+
+// src/core/symbols.ts
+var line = (x1, y1, x2, y2) => ({
+  t: "line",
+  x1,
+  y1,
+  x2,
+  y2
+});
+var chevron = (up) => {
+  const top = up ? 0.22 : 0.78;
+  const bottom = up ? 0.78 : 0.22;
+  return [
+    { t: "poly", pts: [[0.18, bottom], [0.5, top], [0.82, bottom]] }
+  ];
+};
+var textOp = (text, size = 0.42, y = 0.62) => ({
+  t: "text",
+  x: 0.5,
+  y,
+  text,
+  size
+});
+var KNIT_SYMBOLS = {
+  knit: {
+    id: "knit",
+    name: "下针",
+    abbr: "k",
+    desc: "正面上针目呈 V 形",
+    group: "基础",
+    // 一个 V：两笔斜线交于底部
+    ops: [{ t: "poly", pts: [[0.28, 0.28], [0.5, 0.72], [0.72, 0.28]] }]
+  },
+  purl: {
+    id: "purl",
+    name: "上针",
+    abbr: "p",
+    desc: "正面呈横向凸起",
+    group: "基础",
+    ops: [line(0.2, 0.5, 0.8, 0.5)]
+  },
+  knitTbl: {
+    id: "knitTbl",
+    name: "扭下针",
+    abbr: "ktbl",
+    desc: "下针织后侧线圈，针目扭转",
+    group: "基础",
+    ops: [
+      { t: "poly", pts: [[0.28, 0.28], [0.5, 0.72], [0.72, 0.28]] },
+      line(0.5, 0.28, 0.5, 0.72)
+    ]
+  },
+  purlTbl: {
+    id: "purlTbl",
+    name: "扭上针",
+    abbr: "ptbl",
+    desc: "上针织后侧线圈",
+    group: "基础",
+    ops: [line(0.2, 0.5, 0.8, 0.5), line(0.5, 0.3, 0.5, 0.7)]
+  },
+  yo: {
+    id: "yo",
+    name: "空加针",
+    abbr: "yo",
+    desc: "持线绕右棒针一圈，形成镂空孔",
+    group: "加针",
+    ops: [{ t: "circle", cx: 0.5, cy: 0.5, r: 0.2 }]
+  },
+  m1l: {
+    id: "m1l",
+    name: "左加针",
+    abbr: "M1L",
+    desc: "挑起横线，织扭下针（向左倾）",
+    group: "加针",
+    ops: [line(0.5, 0.22, 0.34, 0.78), textOp("+", 0.2, 0.3)]
+  },
+  m1r: {
+    id: "m1r",
+    name: "右加针",
+    abbr: "M1R",
+    desc: "挑起横线，织下针（向右倾）",
+    group: "加针",
+    ops: [line(0.5, 0.22, 0.66, 0.78), textOp("+", 0.2, 0.3)]
+  },
+  m1p: {
+    id: "m1p",
+    name: "上针加针",
+    abbr: "M1L-p",
+    desc: "反面上挑起横线加针",
+    group: "加针",
+    ops: [line(0.34, 0.3, 0.66, 0.7), line(0.66, 0.3, 0.34, 0.7)]
+  },
+  k2tog: {
+    id: "k2tog",
+    name: "左上二并一",
+    abbr: "k2tog",
+    desc: "下针同时并掉 2 针，右针在上",
+    group: "减针",
+    ops: [line(0.7, 0.24, 0.3, 0.76)]
+  },
+  ssk: {
+    id: "ssk",
+    name: "右上二并一",
+    abbr: "ssk",
+    desc: "滑针后拨收，左针在上",
+    group: "减针",
+    ops: [line(0.3, 0.24, 0.7, 0.76)]
+  },
+  skpo: {
+    id: "skpo",
+    name: "右上二并一（滑拨）",
+    abbr: "skpo",
+    desc: "滑 1 针、织 1 针、拨收",
+    group: "减针",
+    ops: [line(0.3, 0.24, 0.7, 0.76), line(0.62, 0.62, 0.78, 0.78)]
+  },
+  k3tog: {
+    id: "k3tog",
+    name: "中上三并一",
+    abbr: "k3tog",
+    desc: "三针并一针，中间针在上",
+    group: "减针",
+    ops: [...chevron(true), line(0.5, 0.22, 0.5, 0.8)]
+  },
+  ssp: {
+    id: "ssp",
+    name: "上针右上二并一",
+    abbr: "Ssp",
+    desc: "反面上的右上二并一",
+    group: "减针",
+    ops: [{ t: "poly", pts: [[0.3, 0.24], [0.7, 0.76]] }, line(0.3, 0.76, 0.7, 0.24)]
+  },
+  cdd: {
+    id: "cdd",
+    name: "中上三并一（下针）",
+    abbr: "cdd",
+    desc: "滑两针、织一针、两针套过",
+    group: "减针",
+    ops: [textOp("∧", 0.5, 0.68)]
+  },
+  sl1wyif: {
+    id: "sl1wyif",
+    name: "滑针（线在前）",
+    abbr: "sl1 wyif",
+    desc: "持线在织物前面，上针方向滑一针",
+    group: "滑针",
+    ops: [line(0.3, 0.5, 0.7, 0.5), { t: "circle", cx: 0.3, cy: 0.28, r: 0.09, fill: true }]
+  },
+  sl1wyib: {
+    id: "sl1wyib",
+    name: "滑针（线在后）",
+    abbr: "sl1 wyib",
+    desc: "持线在织物后面，上针方向滑一针",
+    group: "滑针",
+    ops: [line(0.3, 0.5, 0.7, 0.5), { t: "circle", cx: 0.7, cy: 0.72, r: 0.09, fill: true }]
+  },
+  noStitch: {
+    id: "noStitch",
+    name: "无针",
+    abbr: "—",
+    desc: "此处没有针目，仅用于排版对齐",
+    group: "滑针",
+    empty: true,
+    ops: []
+  },
+  cable2l: {
+    id: "cable2l",
+    name: "2/2 左绞花",
+    abbr: "C4L",
+    desc: "2 针在前交叉到左侧",
+    group: "绞花",
+    ops: [
+      { t: "poly", pts: [[0.35, 0.85], [0.35, 0.15], [0.68, 0.38]] },
+      { t: "poly", pts: [[0.65, 0.85], [0.65, 0.15], [0.32, 0.38]] }
+    ]
+  },
+  cable2r: {
+    id: "cable2r",
+    name: "2/2 右绞花",
+    abbr: "C4R",
+    desc: "2 针在后交叉到右侧",
+    group: "绞花",
+    ops: [
+      { t: "poly", pts: [[0.35, 0.15], [0.35, 0.85], [0.68, 0.62]] },
+      { t: "poly", pts: [[0.65, 0.15], [0.65, 0.85], [0.32, 0.62]] }
+    ]
+  },
+  cable4l: {
+    id: "cable4l",
+    name: "小绞花左",
+    abbr: "C2L",
+    desc: "1/1 左绞",
+    group: "绞花",
+    ops: [
+      { t: "poly", pts: [[0.4, 0.8], [0.4, 0.2], [0.62, 0.42]] },
+      { t: "poly", pts: [[0.6, 0.8], [0.6, 0.2], [0.38, 0.42]] }
+    ]
+  },
+  cable4r: {
+    id: "cable4r",
+    name: "小绞花右",
+    abbr: "C2R",
+    desc: "1/1 右绞",
+    group: "绞花",
+    ops: [
+      { t: "poly", pts: [[0.4, 0.2], [0.4, 0.8], [0.62, 0.58]] },
+      { t: "poly", pts: [[0.6, 0.2], [0.6, 0.8], [0.38, 0.58]] }
+    ]
+  },
+  colorA: {
+    id: "colorA",
+    name: "配色 A",
+    abbr: "A",
+    desc: "提花主色",
+    group: "配色",
+    ops: [{ t: "poly", pts: [[0.15, 0.15], [0.85, 0.15], [0.85, 0.85], [0.15, 0.85]], closed: true, fill: true }]
+  },
+  colorB: {
+    id: "colorB",
+    name: "配色 B",
+    abbr: "B",
+    desc: "提花配色",
+    group: "配色",
+    ops: [{ t: "circle", cx: 0.5, cy: 0.5, r: 0.28, fill: true }]
+  }
+};
+function symbolGroups() {
+  const order = ["基础", "加针", "减针", "滑针", "绞花", "配色"];
+  return order.map((group) => ({
+    group,
+    items: Object.values(KNIT_SYMBOLS).filter((s) => s.group === group)
+  }));
+}
+function getSymbol(id) {
+  const s = KNIT_SYMBOLS[id];
+  if (!s) throw new Error(`未知符号：${id}`);
+  return s;
+}
+
+// src/core/chart.ts
+var DEFAULTS = {
+  cellSize: 28,
+  gutter: 26,
+  showGrid: true,
+  showRowNumbers: true,
+  showColNumbers: true,
+  showRepeat: true
+};
+var PALETTE = {
+  grid: "#D9D0C4",
+  boldGrid: "#A8998A",
+  symbol: "#3D352C",
+  label: "#8C8378",
+  repeat: "#C4756B",
+  paper: "#FFFFFF"
+};
+function createChart(width, height, fill = "knit", name = "未命名花样") {
+  if (width < 1 || height < 1) throw new RangeError("图解至少要有 1 列 1 行");
+  return {
+    name,
+    width,
+    height,
+    cells: Array.from({ length: height }, () => Array.from({ length: width }, () => fill))
+  };
+}
+function inBounds(chart, row, col) {
+  return row >= 0 && row < chart.height && col >= 0 && col < chart.width;
+}
+function getCell(chart, row, col) {
+  if (!inBounds(chart, row, col)) throw new RangeError(`格子 (${row}, ${col}) 超出图解范围`);
+  return chart.cells[row][col];
+}
+function setCell(chart, row, col, symbol) {
+  if (!inBounds(chart, row, col)) throw new RangeError(`格子 (${row}, ${col}) 超出图解范围`);
+  if (!KNIT_SYMBOLS[symbol]) throw new Error(`未知符号：${symbol}`);
+  const cells = chart.cells.map((r) => r.slice());
+  cells[row][col] = symbol;
+  return __spreadProps(__spreadValues({}, chart), { cells });
+}
+function setCells(chart, edits) {
+  const cells = chart.cells.map((r) => r.slice());
+  for (const [row, col, symbol] of edits) {
+    if (!inBounds(chart, row, col)) throw new RangeError(`格子 (${row}, ${col}) 超出图解范围`);
+    cells[row][col] = symbol;
+  }
+  return __spreadProps(__spreadValues({}, chart), { cells });
+}
+function fillRow(chart, row, pattern) {
+  if (pattern.length === 0) throw new Error("花样序列不能为空");
+  const cells = chart.cells.map((r) => r.slice());
+  for (let c = 0; c < chart.width; c++) {
+    cells[row][c] = pattern[c % pattern.length];
+  }
+  return __spreadProps(__spreadValues({}, chart), { cells });
+}
+function chartFromRows(rows, name = "未命名花样") {
+  const height = rows.length;
+  const width = Math.max(...rows.map((r) => r.length));
+  if (height === 0 || width === 0) throw new Error("至少需要 1 行 1 列");
+  const cells = rows.map((r) => {
+    const line2 = r.slice();
+    while (line2.length < width) line2.push("noStitch");
+    return line2;
+  });
+  return { name, width, height, cells };
+}
+function describeRow(chart, row) {
+  const cells = chart.cells[row];
+  if (!cells) throw new RangeError(`第 ${row + 1} 行不存在`);
+  const parts = [];
+  const push = (count2, id) => {
+    parts.push(count2 === 1 ? shortName(id) : `${count2}${shortName(id)}`);
+  };
+  let current = cells[0];
+  let count = 0;
+  for (const c of cells) {
+    if (c === current) {
+      count += 1;
+    } else {
+      push(count, current);
+      current = c;
+      count = 1;
+    }
+  }
+  push(count, current);
+  return parts.join(", ");
+}
+function shortName(id) {
+  const s = KNIT_SYMBOLS[id];
+  return s ? s.name.replace(/（.*?）/g, "") : id;
+}
+function renderChart(chart, opts = {}) {
+  var _a, _b, _c, _d, _e, _f, _g;
+  const cell = (_a = opts.cellSize) != null ? _a : DEFAULTS.cellSize;
+  const gutter = (_b = opts.gutter) != null ? _b : DEFAULTS.gutter;
+  const showGrid = (_c = opts.showGrid) != null ? _c : DEFAULTS.showGrid;
+  const showRowNumbers = (_d = opts.showRowNumbers) != null ? _d : DEFAULTS.showRowNumbers;
+  const showColNumbers = (_e = opts.showColNumbers) != null ? _e : DEFAULTS.showColNumbers;
+  const showRepeat = (_f = opts.showRepeat) != null ? _f : DEFAULTS.showRepeat;
+  const colors = __spreadValues(__spreadValues({}, PALETTE), (_g = opts.colors) != null ? _g : {});
+  const gridW = chart.width * cell;
+  const gridH = chart.height * cell;
+  const leftPad = showRowNumbers ? gutter : 0;
+  const topPad = showColNumbers ? gutter : 0;
+  const width = leftPad + gridW + 4;
+  const height = topPad + gridH + 4;
+  const ops = [];
+  const cellX = (col) => leftPad + col * cell;
+  const cellY = (row) => topPad + (chart.height - 1 - row) * cell;
+  if (showGrid) {
+    for (let r = 0; r <= chart.height; r++) {
+      const y = topPad + r * cell;
+      const bold = (chart.height - r) % 5 === 0;
+      ops.push({
+        t: "line",
+        x1: leftPad,
+        y1: y,
+        x2: leftPad + gridW,
+        y2: y,
+        width: bold ? 1.4 : 0.7,
+        color: bold ? colors.boldGrid : colors.grid
+      });
+    }
+    for (let c = 0; c <= chart.width; c++) {
+      const x = leftPad + c * cell;
+      const bold = c % 5 === 0;
+      ops.push({
+        t: "line",
+        x1: x,
+        y1: topPad,
+        x2: x,
+        y2: topPad + gridH,
+        width: bold ? 1.4 : 0.7,
+        color: bold ? colors.boldGrid : colors.grid
+      });
+    }
+  }
+  for (let row = 0; row < chart.height; row++) {
+    for (let col = 0; col < chart.width; col++) {
+      const id = chart.cells[row][col];
+      const symbol = getSymbol(id);
+      if (symbol.empty) continue;
+      const gx = cellX(col);
+      const gy = cellY(row);
+      for (const op of symbol.ops) {
+        ops.push(scaleOp(op, gx, gy, cell, colors.symbol));
+      }
+    }
+  }
+  if (showRowNumbers) {
+    for (let row = 0; row < chart.height; row++) {
+      const y = cellY(row) + cell / 2;
+      ops.push({
+        t: "text",
+        x: leftPad - 6,
+        y,
+        text: String(row + 1),
+        size: Math.min(11, cell * 0.42),
+        color: colors.label,
+        align: "right"
+      });
+    }
+  }
+  if (showColNumbers) {
+    for (let col = 0; col < chart.width; col++) {
+      ops.push({
+        t: "text",
+        x: cellX(col) + cell / 2,
+        y: topPad - cell * 0.28,
+        text: String(col + 1),
+        size: Math.min(11, cell * 0.42),
+        color: colors.label,
+        align: "center"
+      });
+    }
+  }
+  if (showRepeat && chart.repeat) {
+    const { startCol, cols } = chart.repeat;
+    ops.push({
+      t: "rect",
+      x: cellX(startCol),
+      y: topPad,
+      w: cols * cell,
+      h: gridH,
+      fill: false,
+      color: colors.repeat,
+      width: 1.6
+    });
+  }
+  return { width, height, ops };
+}
+function scaleOp(op, gx, gy, cell, color) {
+  return scaleOpInner(op, gx, gy, cell, color);
+}
+function scaleOpInner(op, gx, gy, cell, color) {
+  var _a, _b, _c;
+  switch (op.t) {
+    case "line":
+      return {
+        t: "line",
+        x1: gx + op.x1 * cell,
+        y1: gy + op.y1 * cell,
+        x2: gx + op.x2 * cell,
+        y2: gy + op.y2 * cell,
+        width: 1.6,
+        color
+      };
+    case "poly":
+      return {
+        t: "poly",
+        pts: op.pts.map(([x, y]) => [gx + x * cell, gy + y * cell]),
+        closed: (_a = op.closed) != null ? _a : false,
+        fill: (_b = op.fill) != null ? _b : false,
+        color
+      };
+    case "circle":
+      return {
+        t: "circle",
+        cx: gx + op.cx * cell,
+        cy: gy + op.cy * cell,
+        r: op.r * cell,
+        fill: (_c = op.fill) != null ? _c : false,
+        color
+      };
+    case "text":
+      return {
+        t: "text",
+        x: gx + op.x * cell,
+        y: gy + op.y * cell,
+        text: op.text,
+        size: op.size * cell,
+        color,
+        align: "center"
+      };
+  }
+}
+function chartToSvg(chart, opts = {}) {
+  const r = renderChart(chart, opts);
+  const body = r.ops.map((op) => {
+    switch (op.t) {
+      case "line":
+        return `<line x1="${f(op.x1)}" y1="${f(op.y1)}" x2="${f(op.x2)}" y2="${f(op.y2)}" stroke="${op.color}" stroke-width="${op.width}"/>`;
+      case "poly": {
+        const pts = op.pts.map(([x, y]) => `${f(x)},${f(y)}`).join(" ");
+        return op.closed ? `<polygon points="${pts}" fill="${op.fill ? op.color : "none"}" stroke="${op.color}" stroke-width="1.6"/>` : `<polyline points="${pts}" fill="none" stroke="${op.color}" stroke-width="1.6"/>`;
+      }
+      case "circle":
+        return `<circle cx="${f(op.cx)}" cy="${f(op.cy)}" r="${f(op.r)}" fill="${op.fill ? op.color : "none"}" stroke="${op.color}" stroke-width="1.6"/>`;
+      case "text": {
+        const anchor = op.align === "center" ? "middle" : op.align === "right" ? "end" : "start";
+        return `<text x="${f(op.x)}" y="${f(op.y)}" font-size="${f(op.size)}" fill="${op.color}" text-anchor="${anchor}" dominant-baseline="middle" font-family="sans-serif">${escapeXml(op.text)}</text>`;
+      }
+      case "rect":
+        return `<rect x="${f(op.x)}" y="${f(op.y)}" width="${f(op.w)}" height="${f(op.h)}" fill="${op.fill ? op.color : "none"}" stroke="${op.color}" stroke-width="${op.width}"/>`;
+    }
+  }).join("\n  ");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${r.width}" height="${r.height}" viewBox="0 0 ${r.width} ${r.height}">
+  ${body}
+</svg>`;
+}
+var f = (n) => Math.round(n * 100) / 100;
+var escapeXml = (s) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]);
+
+// src/core/rows.ts
+var SLEEVE_PLAIN_BEFORE = 9;
+var SLEEVE_DECREASE_EVERY = 10;
+var SLEEVE_PLAIN_AFTER = 9;
+var CUFF_RIB_ROWS = 8;
+function pickBaseline(pattern, size) {
+  const table = pattern.rows;
+  if (!table) {
+    throw new Error("这份图解没有行数基准数据，无法推算行数节奏");
+  }
+  const candidates = pattern.sizes.filter((s) => table[s.label]);
+  if (candidates.length === 0) {
+    throw new Error("行数基准表里没有任何可用尺码");
+  }
+  const base = candidates.reduce(
+    (best, cur) => Math.abs(cur.bodySts - size.bodySts) < Math.abs(best.bodySts - size.bodySts) ? cur : best
+  );
+  return { base, rows: table[base.label] };
+}
+function planRows(pattern, size) {
+  var _a, _b;
+  const { base, rows } = pickBaseline(pattern, size);
+  const shortRowRows2 = (size.shortRowEnd - size.castOn) / 4;
+  const yokeRows = (size.afterYoke - size.shortRowEnd) / 4 * 2;
+  const yokeRounds2 = yokeRows / 2;
+  const slantRows = (size.afterSlant - size.afterYoke) / 8 * 2;
+  const slantRounds2 = slantRows / 2;
+  const baseShortRows = (base.shortRowEnd - base.castOn) / 4;
+  const totalToHem = baseShortRows + rows.bodyEndRow;
+  const bodyRows = Math.max(2, totalToHem - shortRowRows2 - yokeRows - slantRows);
+  const slantEndRow = yokeRows + slantRows;
+  const bodyEndRow = slantEndRow + bodyRows;
+  const totalRows = bodyEndRow + rows.bottomRibRows;
+  const buttonholeRows2 = [];
+  const firstHandle = Math.max(2, rows.firstButtonholeRow + (yokeRows - rows.yokeEndRow));
+  for (let i = 0; i < rows.buttonholeCount; i++) {
+    const row = firstHandle + i * rows.buttonholeSpacing;
+    if (row >= totalRows) break;
+    buttonholeRows2.push(row);
+  }
+  const sleevePickUp = size.slantSleeve + ((_a = size.underarmPickUp) != null ? _a : size.underarmCastOn);
+  const k = sleevePickUp / (base.slantSleeve + ((_b = base.underarmPickUp) != null ? _b : base.underarmCastOn));
+  let cuffSts = Math.max(2, Math.round(rows.cuffSts * k));
+  if ((sleevePickUp - cuffSts) % 2 !== 0) cuffSts -= 1;
+  const sleeveDecreaseTimes = (sleevePickUp - cuffSts) / 2;
+  return {
+    shortRowRows: shortRowRows2,
+    yokeRows,
+    yokeRounds: yokeRounds2,
+    slantRows,
+    slantRounds: slantRounds2,
+    slantEndRow,
+    bodyRows,
+    bodyEndRow,
+    bottomRibRows: rows.bottomRibRows,
+    totalRows,
+    buttonholeRows: buttonholeRows2,
+    sleevePickUp,
+    sleevePlainBefore: SLEEVE_PLAIN_BEFORE,
+    sleeveDecreaseEvery: SLEEVE_DECREASE_EVERY,
+    sleeveDecreaseTimes: Math.max(0, sleeveDecreaseTimes),
+    sleeveCuffSts: cuffSts,
+    sleevePlainAfter: SLEEVE_PLAIN_AFTER,
+    cuffRibRows: CUFF_RIB_ROWS
+  };
+}
+function planCm(pattern, rows) {
+  return rows / rowsPerCm(pattern.density);
 }

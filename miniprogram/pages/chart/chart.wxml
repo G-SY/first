@@ -1,0 +1,23 @@
+<view class="page">
+  <view class="head">
+    <text class="title">{{name}}</text>
+    <text class="meta">{{meta}}</text>
+  </view>
+
+  <scroll-view class="canvas-wrap" scroll-x scroll-y>
+    <canvas
+      type="2d"
+      id="chart"
+      class="chart-canvas"
+      style="width:{{cw}}px;height:{{ch}}px"
+      bindtap="onCanvasTap"
+    ></canvas>
+  </scroll-view>
+
+  <view class="tip">{{tip}}</view>
+
+  <view class="legend">
+    <text class="legend-title">行号从下往上 —— 第 1 行在最下面，和织的方向一致</text>
+    <text class="legend-item">V 下针 · — 上针 · ○ 空加针 · ／ 左上二并一 · ＼ 右上二并一</text>
+  </view>
+</view>
