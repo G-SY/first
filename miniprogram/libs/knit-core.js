@@ -1719,60 +1719,95 @@ function sleeveSchematic(size, plan, densityLabel) {
   };
 }
 function renderSchematic(sch, opts = {}) {
-  var _a, _b, _c, _d, _e, _f;
-  const width = (_a = opts.width) != null ? _a : 320;
-  const height = (_b = opts.height) != null ? _b : 260;
-  const pad = (_c = opts.padding) != null ? _c : 42;
-  const colors = __spreadValues(__spreadValues({}, PALETTE2), (_d = opts.colors) != null ? _d : {});
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
+  var _a, _b, _c, _d, _e;
+  const width = (_a = opts.width) != null ? _a : 360;
+  const height = (_b = opts.height) != null ? _b : 330;
+  const colors = __spreadValues(__spreadValues({}, PALETTE2), (_c = opts.colors) != null ? _c : {});
+  const padLeft = 34;
+  const padRight = 104;
+  const padTop = 18;
+  const padBottom = 34;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
   const rows = Math.max(1, sch.totalRows);
   const stsSpan = Math.max(1, sch.maxSts - sch.minSts);
-  const x = (sts2) => pad + (sts2 - sch.minSts) / stsSpan * plotW;
-  const y = (row2) => pad + plotH - row2 / rows * plotH;
+  const px = (sts2) => padLeft + (sts2 - sch.minSts) / stsSpan * plotW;
+  const py = (row2) => padTop + plotH - row2 / rows * plotH;
   const ops = [];
-  ops.push({ t: "line", x1: pad, y1: pad + plotH, x2: pad + plotW, y2: pad + plotH, width: 1, color: colors.axis });
-  ops.push({ t: "line", x1: pad, y1: pad, x2: pad, y2: pad + plotH, width: 1, color: colors.axis });
+  const rowStep = rows > 80 ? 20 : 10;
+  const rowTicks = [];
+  for (let r = 0; r <= rows; r += rowStep) rowTicks.push(r);
+  if (rowTicks[rowTicks.length - 1] !== rows) rowTicks.push(rows);
+  for (const r of rowTicks) {
+    const yy = py(r);
+    ops.push({ t: "line", x1: padLeft, y1: yy, x2: padLeft + plotW, y2: yy, width: 0.6, color: colors.axis });
+    ops.push({
+      t: "text",
+      x: padLeft - 5,
+      y: yy,
+      text: r === 0 ? "1" : String(r),
+      size: 8.5,
+      color: colors.label,
+      align: "right"
+    });
+  }
+  const stsStep = niceStep(stsSpan);
+  for (let v = Math.ceil(sch.minSts / stsStep) * stsStep; v <= sch.maxSts; v += stsStep) {
+    const xx = px(v);
+    ops.push({ t: "line", x1: xx, y1: padTop, x2: xx, y2: padTop + plotH, width: 0.6, color: colors.axis });
+    ops.push({ t: "text", x: xx, y: padTop + plotH + 13, text: String(v), size: 8.5, color: colors.label, align: "center" });
+  }
+  ops.push({ t: "line", x1: padLeft, y1: padTop + plotH, x2: padLeft + plotW, y2: padTop + plotH, width: 1.1, color: colors.label });
+  ops.push({ t: "line", x1: padLeft, y1: padTop, x2: padLeft, y2: padTop + plotH, width: 1.1, color: colors.label });
   let row = 0;
-  let sts = (_f = (_e = sch.segments[0]) == null ? void 0 : _e.fromSts) != null ? _f : 0;
+  let sts = (_e = (_d = sch.segments[0]) == null ? void 0 : _d.fromSts) != null ? _e : 0;
+  const labels = [];
   for (const seg of sch.segments) {
+    const segStartRow = row;
     const segEndRow = row + seg.rows;
     if (seg.changes <= 0) {
-      ops.push({ t: "line", x1: x(sts), y1: y(row), x2: x(sts), y2: y(segEndRow), width: 2, color: colors.line });
+      ops.push({ t: "line", x1: px(sts), y1: py(segStartRow), x2: px(sts), y2: py(segEndRow), width: 2.6, color: colors.line });
     } else {
-      let curRow = row;
+      let curRow = segStartRow;
       let curSts = sts;
       for (let i = 0; i < seg.changes; i++) {
         const atRow = curRow + seg.everyRows;
-        ops.push({ t: "line", x1: x(curSts), y1: y(curRow), x2: x(curSts), y2: y(atRow), width: 2, color: colors.line });
+        ops.push({ t: "line", x1: px(curSts), y1: py(curRow), x2: px(curSts), y2: py(atRow), width: 2.6, color: colors.line });
         const nextSts = curSts + seg.stepSts;
-        ops.push({ t: "line", x1: x(curSts), y1: y(atRow), x2: x(nextSts), y2: y(atRow), width: 1.4, color: colors.line });
-        ops.push({ t: "circle", cx: x(nextSts), cy: y(atRow), r: 2.4, fill: true, color: colors.dot });
+        ops.push({ t: "line", x1: px(curSts), y1: py(atRow), x2: px(nextSts), y2: py(atRow), width: 1.6, color: colors.line });
+        ops.push({ t: "circle", cx: px(nextSts), cy: py(atRow), r: 2.2, fill: true, color: colors.dot });
         curSts = nextSts;
         curRow = atRow;
       }
       if (curRow < segEndRow) {
-        ops.push({ t: "line", x1: x(curSts), y1: y(curRow), x2: x(curSts), y2: y(segEndRow), width: 2, color: colors.line });
+        ops.push({ t: "line", x1: px(curSts), y1: py(curRow), x2: px(curSts), y2: py(segEndRow), width: 2.6, color: colors.line });
       }
       sts = curSts;
     }
+    const midRow = segEndRow - seg.rows / 2;
+    const labelX = padLeft + plotW + 14;
+    ops.push({ t: "line", x1: padLeft + plotW, y1: py(midRow), x2: labelX - 4, y2: py(midRow), width: 0.8, color: colors.axis });
+    labels.push({ y: py(midRow), text: `${seg.label} ${seg.rows}行` });
     row = segEndRow;
-    const midRow = row + segEndRow - seg.rows / 2;
-    ops.push({
-      t: "text",
-      x: x(sts) + 8,
-      y: y(midRow),
-      text: seg.label,
-      size: 10,
-      color: colors.label,
-      align: "left"
-    });
   }
-  ops.push({ t: "text", x: pad - 6, y: y(1), text: "1", size: 9, color: colors.label, align: "right" });
-  ops.push({ t: "text", x: pad - 6, y: y(rows), text: String(rows), size: 9, color: colors.label, align: "right" });
-  ops.push({ t: "text", x: pad, y: pad + plotH + 14, text: String(sch.minSts), size: 9, color: colors.label, align: "center" });
-  ops.push({ t: "text", x: pad + plotW, y: pad + plotH + 14, text: String(sch.maxSts), size: 9, color: colors.label, align: "center" });
+  labels.sort((a, b) => b.y - a.y);
+  let lastY = Infinity;
+  for (const lab of labels) {
+    let ly = lab.y;
+    if (lastY - ly < 13) ly = lastY - 13;
+    ly = Math.max(padTop + 6, ly);
+    lastY = ly;
+    ops.push({ t: "text", x: padLeft + plotW + 14, y: ly, text: lab.text, size: 9.5, color: colors.label, align: "left" });
+  }
+  ops.push({ t: "text", x: padLeft, y: height - 5, text: "针数 →", size: 8.5, color: colors.label, align: "left" });
+  ops.push({ t: "text", x: 4, y: padTop - 8, text: "行数 ↑", size: 8.5, color: colors.label, align: "left" });
   return { width, height, ops };
+}
+function niceStep(span) {
+  if (span <= 30) return 5;
+  if (span <= 80) return 10;
+  if (span <= 200) return 20;
+  return 50;
 }
 function schematicToSvg(sch, opts = {}) {
   const r = renderSchematic(sch, opts);

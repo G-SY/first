@@ -6,7 +6,7 @@ const DPR = () => (wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : 2);
 
 /** 门襟花样网格：9 针 1×1 罗纹，纽洞按实际行号标出来 */
 function buildBandChart(size, plan) {
-  const rows = 24;
+  const rows = 12;
   let chart = core.createChart(size.band, rows, 'knit', '门襟 1×1 罗纹');
 
   for (let r = 0; r < rows; r++) {
@@ -23,7 +23,7 @@ function buildBandChart(size, plan) {
     );
   }
 
-  // 纽洞落在图解的前 24 行内就标出来（yo + ssp 占两格）
+  // 纽洞落在图解的前 12 行内就标出来（yo + ssp 占两格）
   const holes = plan.buttonholeRows.filter((row) => row <= rows);
   const edits = [];
   for (const row of holes) {
@@ -68,9 +68,10 @@ Page({
     const { chart: band, holes } = buildBandChart(size, plan);
 
     this.rendered = {
-      yoke: core.renderSchematic(yoke, { width: 330, height: 300, padding: 46 }),
-      sleeve: core.renderSchematic(sleeve, { width: 330, height: 240, padding: 46 }),
-      band: core.renderChart(band, { cellSize: 24, gutter: 24 }),
+      // 屏幕 375 - 页面 padding 32 - 卡片 padding 24 ≈ 319px 可用
+      yoke: core.renderSchematic(yoke, { width: 310, height: 340 }),
+      sleeve: core.renderSchematic(sleeve, { width: 310, height: 270 }),
+      band: core.renderChart(band, { cellSize: 26, gutter: 26 }),
     };
 
     this.setData({
@@ -97,7 +98,7 @@ Page({
         `之后每 ${plan.sleeveDecreaseEvery} 圈减 2 针，共 ${plan.sleeveDecreaseTimes} 次 → 剩 ${plan.sleeveCuffSts} 针`,
         `再平织 ${plan.sleevePlainAfter} 圈，换细针织袖口 ${plan.cuffRibRows} 圈`,
       ],
-      bandHoles: holes.length ? `纽洞在第 ${holes.join('、')} 行` : '前 24 行内没有纽洞',
+      bandHoles: holes.length ? `前 12 行内的纽洞：第 ${holes.join('、')} 行` : '前 12 行内没有纽洞',
       bandNote: `完整门襟共 ${size.band} 针，长度到第 ${plan.totalRows} 行`,
     });
   },
