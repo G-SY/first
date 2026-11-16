@@ -4,6 +4,9 @@ const app = getApp();
 
 const DPR = () => (wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : 2);
 
+// 屏幕 375 − 页面 padding 32 − 卡片 padding 24 ≈ 319px，留一点余量
+const CW = 310;
+
 /** 门襟花样网格：9 针 1×1 罗纹，纽洞按实际行号标出来 */
 function buildBandChart(size, plan) {
   const rows = 12;
@@ -35,22 +38,40 @@ function buildBandChart(size, plan) {
   return { chart, holes };
 }
 
+/** 结构图的一段 → 页面上的文字行 */
+function stepToRow(step) {
+  const unit = step.unit || '行';
+  return {
+    label: step.label,
+    change: `${step.topSts} → ${step.bottomSts} 针`,
+    rows: `${step.rows} ${unit}`,
+    rule: step.rule || '',
+    tone: step.rib ? 'plain' : 'main',
+  };
+}
+
 Page({
   data: {
     ready: false,
-    title: '',
     subtitle: '',
     yokeW: 0,
     yokeH: 0,
+    bodyW: 0,
+    bodyH: 0,
     sleeveW: 0,
     sleeveH: 0,
     bandW: 0,
     bandH: 0,
-    segs: [],
+    yokeSteps: [],
+    bodySteps: [],
+    sleeveSteps: [],
+    yokeNotes: [],
+    bodyNotes: [],
+    sleeveNotes: [],
     markers: [],
-    sleeveSummary: [],
     bandHoles: '',
     bandNote: '',
+    legend: '下针 · 上针 · 滑针（线在前）· 空加针 · 上针右上二并一',
   },
 
   onLoad() {
@@ -63,40 +84,41 @@ Page({
     const { pattern, size, plan } = payload;
     const densityLabel = core.describeDensity(pattern.density);
 
-    const yoke = core.yokeSchematic(size, plan, densityLabel);
-    const sleeve = core.sleeveSchematic(size, plan, densityLabel);
+    const yoke = core.yokeBlueprint(size, plan, pattern.density);
+    const body = core.bodyBlueprint(size, plan, pattern.density);
+    const sleeve = core.sleeveBlueprint(size, plan, pattern.density);
     const { chart: band, holes } = buildBandChart(size, plan);
 
+    this.blueprints = { yoke, body, sleeve };
     this.rendered = {
-      // 屏幕 375 - 页面 padding 32 - 卡片 padding 24 ≈ 319px 可用
-      yoke: core.renderSchematic(yoke, { width: 310, height: 340 }),
-      sleeve: core.renderSchematic(sleeve, { width: 310, height: 270 }),
+      yoke: core.renderBlueprint(yoke, { width: CW, height: 230 }),
+      body: core.renderBlueprint(body, { width: CW, height: 160 }),
+      sleeve: core.renderBlueprint(sleeve, { width: CW, height: 250 }),
       band: core.renderChart(band, { cellSize: 26, gutter: 26 }),
     };
 
     this.setData({
       ready: true,
-      title: yoke.title,
-      subtitle: yoke.subtitle,
+      subtitle: `${densityLabel} · 领口 ${size.castOn} 针 → 分离 ${size.afterSlant} 针 · 整件 ${plan.totalRows} 行`,
       yokeW: this.rendered.yoke.width,
       yokeH: this.rendered.yoke.height,
+      bodyW: this.rendered.body.width,
+      bodyH: this.rendered.body.height,
       sleeveW: this.rendered.sleeve.width,
       sleeveH: this.rendered.sleeve.height,
       bandW: this.rendered.band.width,
       bandH: this.rendered.band.height,
-      segs: yoke.segments.map((s) => ({
-        label: s.label,
-        detail:
-          s.changes > 0
-            ? `${s.fromSts} → ${s.toSts} 针 · ${s.rows} 行 · 每 ${s.everyRows} 行 ${s.stepSts > 0 ? '+' : ''}${s.stepSts} 针 × ${s.changes} 次`
-            : `${s.fromSts} 针 · 平织 ${s.rows} 行`,
-        tone: s.changes > 0 ? 'inc' : 'plain',
-      })),
-      markers: yoke.markers.map((m) => `第 ${m.row} 行 · ${m.text}`),
-      sleeveSummary: [
-        `挑 ${plan.sleevePickUp} 针，先平织 ${plan.sleevePlainBefore} 圈`,
-        `之后每 ${plan.sleeveDecreaseEvery} 圈减 2 针，共 ${plan.sleeveDecreaseTimes} 次 → 剩 ${plan.sleeveCuffSts} 针`,
-        `再平织 ${plan.sleevePlainAfter} 圈，换细针织袖口 ${plan.cuffRibRows} 圈`,
+      yokeSteps: yoke.steps.map(stepToRow),
+      bodySteps: body.steps.map(stepToRow),
+      sleeveSteps: sleeve.steps.map(stepToRow),
+      yokeNotes: yoke.notes,
+      bodyNotes: body.notes,
+      sleeveNotes: sleeve.notes,
+      markers: [
+        `第 1 行 · 领口起针 ${size.castOn} 针`,
+        `第 ${plan.shortRowRows + 1} 行 · 后领短行结束（${size.shortRowEnd} 针）`,
+        `第 ${plan.shortRowRows + plan.yokeRows + 1} 行 · 育克结束（${size.afterYoke} 针），放斜肩记号圈`,
+        `第 ${plan.shortRowRows + plan.yokeRows + plan.slantRows} 行 · 斜肩加针结束（${size.afterSlant} 针），分离`,
       ],
       bandHoles: holes.length ? `前 12 行内的纽洞：第 ${holes.join('、')} 行` : '前 12 行内没有纽洞',
       bandNote: `完整门襟共 ${size.band} 针，长度到第 ${plan.totalRows} 行`,
@@ -109,29 +131,47 @@ Page({
     const query = wx.createSelectorQuery().in(this);
 
     query.select('#yoke').fields({ node: true });
+    query.select('#body').fields({ node: true });
     query.select('#sleeve').fields({ node: true });
     query.select('#band').fields({ node: true });
     query.exec((res) => {
-      const [y, s, b] = res;
-      if (y && y.node) drawOps(setupCanvas(y.node, this.rendered.yoke, dpr), this.rendered.yoke);
-      if (s && s.node) drawOps(setupCanvas(s.node, this.rendered.sleeve, dpr), this.rendered.sleeve);
-      if (b && b.node) drawOps(setupCanvas(b.node, this.rendered.band, dpr), this.rendered.band);
+      const [y, b, s, band] = res;
+      const paint = (hit, key) => {
+        if (hit && hit.node) {
+          drawOps(setupCanvas(hit.node, this.rendered[key], dpr), this.rendered[key]);
+        }
+      };
+      paint(y, 'yoke');
+      paint(b, 'body');
+      paint(s, 'sleeve');
+      paint(band, 'band');
     });
   },
 
   onCopyText() {
+    const { yoke, body, sleeve } = this.blueprints;
     const lines = [];
-    lines.push(this.data.title);
-    lines.push(this.data.subtitle);
-    lines.push('');
-    lines.push('【分段】');
-    for (const s of this.data.segs) lines.push(`· ${s.label}：${s.detail}`);
+    lines.push(`【${yoke.title}】${yoke.subtitle}`);
+    lines.push(`${yoke.topLabel} → ${yoke.bottomLabel}`);
+    for (const s of yoke.steps) {
+      lines.push(`· ${s.label}：${s.topSts} → ${s.bottomSts} 针，${s.rows} 行${s.rule ? '，' + s.rule : ''}`);
+    }
+    for (const n of yoke.notes) lines.push(`  ${n}`);
     lines.push('');
     lines.push('【关键行】');
     for (const m of this.data.markers) lines.push(`· ${m}`);
     lines.push('');
-    lines.push('【袖子】');
-    for (const s of this.data.sleeveSummary) lines.push(`· ${s}`);
+    lines.push(`【${body.title}】${body.subtitle}`);
+    for (const s of body.steps) {
+      lines.push(`· ${s.label}：${s.topSts} 针，${s.rows} 行`);
+    }
+    for (const n of body.notes) lines.push(`  ${n}`);
+    lines.push('');
+    lines.push(`【${sleeve.title}】${sleeve.subtitle}`);
+    for (const s of sleeve.steps) {
+      lines.push(`· ${s.label}：${s.topSts} → ${s.bottomSts} 针，${s.rows} 圈${s.rule ? '，' + s.rule : ''}`);
+    }
+    for (const n of sleeve.notes) lines.push(`  ${n}`);
     lines.push('');
     lines.push(`【门襟】${this.data.bandHoles}；${this.data.bandNote}`);
 

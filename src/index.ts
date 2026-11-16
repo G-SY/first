@@ -18,4 +18,4 @@ export * from './core/tutorial';
 export * from './core/symbols';
 export * from './core/chart';
 export * from './core/rows';
-export * from './core/schematic';
+export * from './core/blueprint';

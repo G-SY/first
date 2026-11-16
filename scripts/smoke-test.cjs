@@ -90,6 +90,32 @@ index.onBustInput({ detail: { value: '500' } });
 index.onGenerate();
 console.log('⑤c 胸围超范围拦截:', calls.join(', '));
 
+// ---- 图解页 ----
+const pat = mount('miniprogram/pages/pattern/pattern.js');
+pat.onLoad();
+if (!pat.data.ready) throw new Error('图解页没准备好');
+console.log('⑥ 图解页:', pat.data.subtitle);
+for (const key of ['yokeSteps', 'bodySteps', 'sleeveSteps']) {
+  console.log('   ' + key + ':', pat.data[key].map((s) => s.label + ' ' + s.change).join(' | '));
+}
+console.log('   画布: 育克', pat.data.yokeW + 'x' + pat.data.yokeH,
+            '身体', pat.data.bodyW + 'x' + pat.data.bodyH,
+            '袖子', pat.data.sleeveW + 'x' + pat.data.sleeveH);
+// 结构图的每段针数必须首尾相接，否则图上会画出断口
+for (const key of ['yokeSteps', 'sleeveSteps']) {
+  const steps = pat.data[key];
+  for (let i = 1; i < steps.length; i++) {
+    const prevTo = steps[i - 1].change.split('→')[1].replace(/\s*针$/, '').trim();
+    const curFrom = steps[i].change.split('→')[0].replace(/\s*针$/, '').trim();
+    // 平织段没有箭头，跳过
+    if (!steps[i].change.includes('→')) continue;
+    if (prevTo !== curFrom) throw new Error(key + ' 第 ' + i + ' 段针数断开：' + prevTo + ' ≠ ' + curFrom);
+  }
+}
+console.log('⑦ 结构图分段针数首尾相接 ✓');
+pat.onCopyText();
+console.log('   复制调用:', calls[calls.length - 1]);
+
 // ---- 教程页 ----
 const tut = mount('miniprogram/pages/tutorial/tutorial.js');
 tut.onLoad();

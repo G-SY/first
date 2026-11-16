@@ -53,6 +53,8 @@ __export(index_exports, {
   armholeStraight: () => armholeStraight,
   backAfterShortRows: () => backAfterShortRows,
   backNeckWidth: () => backNeckWidth,
+  blueprintToSvg: () => blueprintToSvg,
+  bodyBlueprint: () => bodyBlueprint,
   bodyFromSlant: () => bodyFromSlant,
   buildSaddleTutorial: () => buildSaddleTutorial,
   bustOf: () => bustOf,
@@ -86,8 +88,8 @@ __export(index_exports, {
   planCm: () => planCm,
   planRows: () => planRows,
   raglanSplit: () => raglanSplit,
+  renderBlueprint: () => renderBlueprint,
   renderChart: () => renderChart,
-  renderSchematic: () => renderSchematic,
   renderTutorial: () => renderTutorial,
   rescaleBandRepeats: () => rescaleBandRepeats,
   rescaleRows: () => rescaleRows,
@@ -95,15 +97,14 @@ __export(index_exports, {
   rescaleStitches: () => rescaleStitches,
   rescaleToMany: () => rescaleToMany,
   rowsPerCm: () => rowsPerCm,
-  schematicToSvg: () => schematicToSvg,
   setCell: () => setCell,
   setCells: () => setCells,
   shortRowRows: () => shortRowRows,
   slantRounds: () => slantRounds,
   slantShoulderHeight: () => slantShoulderHeight,
   sleeveAtYoke: () => sleeveAtYoke,
+  sleeveBlueprint: () => sleeveBlueprint,
   sleeveCapHeight: () => sleeveCapHeight,
-  sleeveSchematic: () => sleeveSchematic,
   sleeveWidth: () => sleeveWidth,
   splitShortRow: () => splitShortRow,
   stsPerCm: () => stsPerCm,
@@ -113,8 +114,8 @@ __export(index_exports, {
   toRows: () => toRows,
   toSts: () => toSts,
   validateSaddleCardigan: () => validateSaddleCardigan,
-  yokeRounds: () => yokeRounds,
-  yokeSchematic: () => yokeSchematic
+  yokeBlueprint: () => yokeBlueprint,
+  yokeRounds: () => yokeRounds
 });
 module.exports = __toCommonJS(index_exports);
 
@@ -140,11 +141,11 @@ function applyRounding(v, mode) {
   if (mode === "ceil") return Math.ceil(v);
   return Math.round(v);
 }
-function toSts(cm, density, mode = "round") {
-  return applyRounding(cm * stsPerCm(density), mode);
+function toSts(cm2, density, mode = "round") {
+  return applyRounding(cm2 * stsPerCm(density), mode);
 }
-function toRows(cm, density, mode = "round") {
-  return applyRounding(cm * rowsPerCm(density), mode);
+function toRows(cm2, density, mode = "round") {
+  return applyRounding(cm2 * rowsPerCm(density), mode);
 }
 function alignDown(n2, multiple) {
   if (multiple <= 0) throw new RangeError(`multiple 必须为正数，收到 ${multiple}`);
@@ -546,28 +547,28 @@ function roundBy(v, mode) {
 function rescaleStitches(sts, from, to, multiple = 1, mode = "round") {
   if (sts < 0) throw new RangeError(`针数不能为负，收到 ${sts}`);
   if (multiple <= 0) throw new RangeError(`模数必须为正整数，收到 ${multiple}`);
-  const cm = sts / stsPerCm(from);
-  const raw = cm * stsPerCm(to);
+  const cm2 = sts / stsPerCm(from);
+  const raw = cm2 * stsPerCm(to);
   const rounded = roundBy(raw, mode);
   const result = multiple > 1 ? alignNearest(rounded, multiple) : rounded;
-  return { fromValue: sts, physicalCm: cm, raw, result, delta: result - rounded };
+  return { fromValue: sts, physicalCm: cm2, raw, result, delta: result - rounded };
 }
 function rescaleRows(rows, from, to, evenOnly = true, mode = "round") {
   if (rows < 0) throw new RangeError(`行数不能为负，收到 ${rows}`);
-  const cm = rows / rowsPerCm(from);
-  const raw = cm * rowsPerCm(to);
+  const cm2 = rows / rowsPerCm(from);
+  const raw = cm2 * rowsPerCm(to);
   const rounded = roundBy(raw, mode);
   const result = evenOnly ? alignParity(rounded, "even") : rounded;
-  return { fromValue: rows, physicalCm: cm, raw, result, delta: result - rounded };
+  return { fromValue: rows, physicalCm: cm2, raw, result, delta: result - rounded };
 }
 function rescaleBandRepeats(repeats, from, to) {
   if (repeats <= 0) throw new RangeError(`门襟重复次数必须为正整数，收到 ${repeats}`);
   const bandSts = 1 + repeats * 2;
-  const cm = bandSts / stsPerCm(from);
-  const rawSts = cm * stsPerCm(to);
+  const cm2 = bandSts / stsPerCm(from);
+  const rawSts = cm2 * stsPerCm(to);
   const bodySts = rawSts - 1;
   const newRepeats = Math.max(1, Math.round(bodySts / 2));
-  return { from: repeats, to: newRepeats, physicalCm: cm };
+  return { from: repeats, to: newRepeats, physicalCm: cm2 };
 }
 function rescaleSaddleCardigan(pattern, to) {
   var _a;
@@ -1605,229 +1606,355 @@ function planCm(pattern, rows) {
   return rows / rowsPerCm(pattern.density);
 }
 
-// src/core/schematic.ts
+// src/core/blueprint.ts
 var PALETTE2 = {
-  line: "#8B6F47",
-  axis: "#D9D0C4",
+  outline: "#5A5148",
+  divider: "#B9AFA2",
+  dim: "#8C8378",
   label: "#3D352C",
-  marker: "#C4756B",
-  dot: "#C4756B"
+  rib: "#F1EAE0"
 };
-function yokeSchematic(size, plan, densityLabel) {
-  const segments = [
+function cm(n2) {
+  const v = n2.toFixed(1);
+  return `${v.endsWith(".0") ? v.slice(0, -2) : v}cm`;
+}
+function stsText(sts, d) {
+  return `${cm(sts / stsPerCm(d))}（${sts}针）`;
+}
+function rowsText(rows, d) {
+  return `${cm(rows / rowsPerCm(d))}（${rows}行）`;
+}
+function yokeBlueprint(size, plan, density) {
+  const steps = [
     {
       label: "后领短行",
       rows: plan.shortRowRows,
-      fromSts: size.castOn,
-      toSts: size.shortRowEnd,
-      changes: plan.shortRowRows,
-      stepSts: 4,
-      everyRows: 1
+      topSts: size.castOn,
+      bottomSts: size.shortRowEnd,
+      rule: `每 1 行 +4 针 × ${plan.shortRowRows} 次`
     },
     {
-      label: "育克加针",
+      label: "育克",
       rows: plan.yokeRows,
-      fromSts: size.shortRowEnd,
-      toSts: size.afterYoke,
-      changes: plan.yokeRounds,
-      stepSts: 4,
-      everyRows: 2
+      topSts: size.shortRowEnd,
+      bottomSts: size.afterYoke,
+      rule: `每 2 行 +4 针 × ${plan.yokeRounds} 次`
     },
     {
-      label: "斜肩加针",
+      label: "斜肩",
       rows: plan.slantRows,
-      fromSts: size.afterYoke,
-      toSts: size.afterSlant,
-      changes: plan.slantRounds,
-      stepSts: 8,
-      everyRows: 2
+      topSts: size.afterYoke,
+      bottomSts: size.afterSlant,
+      rule: `每 2 行 +8 针 × ${plan.slantRounds} 次`
+    }
+  ];
+  const totalRows = plan.shortRowRows + plan.yokeRows + plan.slantRows;
+  return {
+    title: "育克结构图",
+    subtitle: `领口起针 → 斜肩末分离 · 共 ${totalRows} 行`,
+    steps,
+    topLabel: `领口 ${stsText(size.castOn, density)}`,
+    bottomLabel: `分离 ${stsText(size.afterSlant, density)}`,
+    heightLabel: [`${totalRows} 行`, cm(totalRows / rowsPerCm(density))],
+    notes: [
+      `分离时取下两袖各 ${size.sleeveOnHold} 针，腋下各绕加 ${size.underarmCastOn} 针`,
+      `身体剩 ${size.bodySts} 针（含两侧门襟 ${size.band}×2 针）`
+    ]
+  };
+}
+function bodyBlueprint(size, plan, density) {
+  const steps = [
+    {
+      label: "身体平织",
+      rows: plan.bodyRows,
+      topSts: size.bodySts,
+      bottomSts: size.bodySts
+    },
+    {
+      label: "底边罗纹",
+      rows: plan.bottomRibRows,
+      topSts: size.bodySts,
+      bottomSts: size.bodySts,
+      rib: true
     }
   ];
   return {
-    title: "育克加减针图解",
-    subtitle: `${densityLabel} · 起针 ${size.castOn} → 分离前 ${size.afterSlant} 针 · 共 ${plan.shortRowRows + plan.yokeRows + plan.slantRows} 行`,
-    segments,
-    markers: [
-      { row: 1, text: "起针" },
-      { row: plan.shortRowRows + 1, text: "短行结束" },
-      { row: plan.shortRowRows + plan.yokeRows + 1, text: "育克结束 · 放斜肩记号圈" },
-      { row: plan.shortRowRows + plan.yokeRows + plan.slantRows, text: "斜肩结束 · 分离" }
+    title: "身体结构图",
+    subtitle: `分离 → 底边 · 共 ${plan.bodyRows + plan.bottomRibRows} 行`,
+    steps,
+    topLabel: `分离处 ${stsText(size.bodySts, density)}`,
+    bottomLabel: `收针 ${stsText(size.bodySts, density)}`,
+    heightLabel: [
+      `${plan.bodyRows + plan.bottomRibRows} 行`,
+      cm((plan.bodyRows + plan.bottomRibRows) / rowsPerCm(density))
     ],
-    totalRows: plan.shortRowRows + plan.yokeRows + plan.slantRows,
-    maxSts: size.afterSlant,
-    minSts: size.castOn
+    notes: [
+      `平织 ${plan.bodyRows} 行后换细针织底边罗纹 ${plan.bottomRibRows} 行`,
+      `纽洞在第 ${plan.buttonholeRows.join("、")} 行`
+    ]
   };
 }
-function sleeveSchematic(size, plan, densityLabel) {
-  const plainBefore = plan.sleevePlainBefore;
-  const plainAfter = plan.sleevePlainAfter;
+function sleeveBlueprint(size, plan, density) {
   const decRows = plan.sleeveDecreaseTimes * plan.sleeveDecreaseEvery;
-  const totalRows = plainBefore + decRows + plainAfter + plan.cuffRibRows;
-  const segments = [
+  const totalRound = plan.sleevePlainBefore + decRows + plan.sleevePlainAfter + plan.cuffRibRows;
+  const steps = [
     {
-      label: "平织",
-      rows: plainBefore,
-      fromSts: plan.sleevePickUp,
-      toSts: plan.sleevePickUp,
-      changes: 0,
-      stepSts: 0,
-      everyRows: 0
+      label: "袖山平织",
+      rows: plan.sleevePlainBefore,
+      topSts: plan.sleevePickUp,
+      bottomSts: plan.sleevePickUp,
+      unit: "圈"
     },
     {
       label: "袖下减针",
       rows: decRows,
-      fromSts: plan.sleevePickUp,
-      toSts: plan.sleeveCuffSts,
-      changes: plan.sleeveDecreaseTimes,
-      stepSts: -2,
-      everyRows: plan.sleeveDecreaseEvery
+      topSts: plan.sleevePickUp,
+      bottomSts: plan.sleeveCuffSts,
+      unit: "圈",
+      rule: `每 ${plan.sleeveDecreaseEvery} 圈 −2 针 × ${plan.sleeveDecreaseTimes} 次`
     },
     {
-      label: "平织",
-      rows: plainAfter,
-      fromSts: plan.sleeveCuffSts,
-      toSts: plan.sleeveCuffSts,
-      changes: 0,
-      stepSts: 0,
-      everyRows: 0
+      label: "袖口平织",
+      rows: plan.sleevePlainAfter,
+      topSts: plan.sleeveCuffSts,
+      bottomSts: plan.sleeveCuffSts,
+      unit: "圈"
     },
     {
       label: "袖口罗纹",
       rows: plan.cuffRibRows,
-      fromSts: plan.sleeveCuffSts,
-      toSts: plan.sleeveCuffSts,
-      changes: 0,
-      stepSts: 0,
-      everyRows: 0
+      topSts: plan.sleeveCuffSts,
+      bottomSts: plan.sleeveCuffSts,
+      rib: true,
+      unit: "圈"
     }
   ];
   return {
-    title: "袖子减针图解",
-    subtitle: `${densityLabel} · 挑 ${plan.sleevePickUp} 针 → ${plan.sleeveCuffSts} 针 · 共 ${totalRows} 圈`,
-    segments,
-    markers: [
-      { row: 1, text: "腋下挑针" },
-      {
-        row: plainBefore + decRows,
-        text: `减针结束（剩 ${plan.sleeveCuffSts} 针）`
-      },
-      { row: totalRows, text: "换细针织袖口" }
-    ],
-    totalRows,
-    maxSts: plan.sleevePickUp,
-    minSts: plan.sleeveCuffSts
+    title: "袖子结构图",
+    subtitle: `腋下挑 ${plan.sleevePickUp} 针 → 袖口 ${plan.sleeveCuffSts} 针 · 共 ${totalRound} 圈`,
+    steps,
+    topLabel: `挑针 ${stsText(plan.sleevePickUp, density)}`,
+    bottomLabel: `袖口 ${stsText(plan.sleeveCuffSts, density)}`,
+    heightLabel: [`${totalRound} 圈`, cm(totalRound / rowsPerCm(density))],
+    notes: [
+      `先平织 ${plan.sleevePlainBefore} 圈，之后每 ${plan.sleeveDecreaseEvery} 圈减 2 针 × ${plan.sleeveDecreaseTimes} 次`,
+      `再平织 ${plan.sleevePlainAfter} 圈，换细针织袖口罗纹 ${plan.cuffRibRows} 圈收针`,
+      `袖身 ${plan.sleevePickUp} 针来自斜肩段的袖子 ${size.slantSleeve} 针 + 腋下挑 ${plan.sleevePickUp - size.slantSleeve} 针`
+    ]
   };
 }
-function renderSchematic(sch, opts = {}) {
-  var _a, _b, _c, _d, _e;
-  const width = (_a = opts.width) != null ? _a : 360;
-  const height = (_b = opts.height) != null ? _b : 330;
+function renderBlueprint(bp, opts = {}) {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
+  const width = (_a = opts.width) != null ? _a : 320;
+  const height = (_b = opts.height) != null ? _b : 220;
   const colors = __spreadValues(__spreadValues({}, PALETTE2), (_c = opts.colors) != null ? _c : {});
-  const padLeft = 34;
-  const padRight = 104;
-  const padTop = 18;
-  const padBottom = 34;
+  const padTop = 46;
+  const padBottom = 40;
+  const padLeft = 14;
+  const padRight = 84;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
-  const rows = Math.max(1, sch.totalRows);
-  const stsSpan = Math.max(1, sch.maxSts - sch.minSts);
-  const px = (sts2) => padLeft + (sts2 - sch.minSts) / stsSpan * plotW;
-  const py = (row2) => padTop + plotH - row2 / rows * plotH;
+  const totalRows = bp.steps.reduce((sum, s) => sum + s.rows, 0);
+  const maxSts = bp.steps.reduce((m, s) => Math.max(m, s.topSts, s.bottomSts), 1);
+  const MIN_STEP_H = 34;
+  const kyRaw = totalRows > 0 ? plotH / totalRows : 0;
+  const shownRows = bp.steps.map((s) => Math.max(s.rows, kyRaw > 0 ? MIN_STEP_H / kyRaw : s.rows));
+  const totalShown = shownRows.reduce((a, b) => a + b, 0);
+  const kx = plotW / maxSts;
+  const ky = totalShown > 0 ? plotH / totalShown : 0;
+  const cx = padLeft + plotW / 2;
+  const xAt = (sts, side) => cx + side * sts * kx / 2;
+  const yAt = (row) => padTop + row * ky;
+  const startAt = (i) => shownRows.slice(0, i).reduce((a, b) => a + b, 0);
   const ops = [];
-  const rowStep = rows > 80 ? 20 : 10;
-  const rowTicks = [];
-  for (let r = 0; r <= rows; r += rowStep) rowTicks.push(r);
-  if (rowTicks[rowTicks.length - 1] !== rows) rowTicks.push(rows);
-  for (const r of rowTicks) {
-    const yy = py(r);
-    ops.push({ t: "line", x1: padLeft, y1: yy, x2: padLeft + plotW, y2: yy, width: 0.6, color: colors.axis });
+  bp.steps.forEach((step, i) => {
+    if (step.rib && step.rows > 0) {
+      ops.push({
+        t: "rect",
+        x: xAt(step.topSts, -1),
+        y: yAt(startAt(i)),
+        w: step.topSts * kx,
+        h: shownRows[i] * ky,
+        fill: true,
+        color: colors.rib,
+        width: 0
+      });
+    }
+  });
+  const leftPts = [];
+  const rightPts = [];
+  bp.steps.forEach((step, i) => {
+    const top = startAt(i);
+    leftPts.push([xAt(step.topSts, -1), yAt(top)]);
+    rightPts.push([xAt(step.topSts, 1), yAt(top)]);
+    leftPts.push([xAt(step.bottomSts, -1), yAt(top + shownRows[i])]);
+    rightPts.push([xAt(step.bottomSts, 1), yAt(top + shownRows[i])]);
+  });
+  ops.push({
+    t: "poly",
+    pts: [...leftPts, ...rightPts.slice().reverse()],
+    closed: true,
+    fill: false,
+    color: colors.outline
+  });
+  const first = bp.steps[0];
+  const last = bp.steps[bp.steps.length - 1];
+  if (first) {
     ops.push({
-      t: "text",
-      x: padLeft - 5,
-      y: yy,
-      text: r === 0 ? "1" : String(r),
-      size: 8.5,
-      color: colors.label,
-      align: "right"
+      t: "line",
+      x1: xAt(first.topSts, -1),
+      y1: yAt(0),
+      x2: xAt(first.topSts, 1),
+      y2: yAt(0),
+      width: 1.8,
+      color: colors.outline
     });
   }
-  const stsStep = niceStep(stsSpan);
-  for (let v = Math.ceil(sch.minSts / stsStep) * stsStep; v <= sch.maxSts; v += stsStep) {
-    const xx = px(v);
-    ops.push({ t: "line", x1: xx, y1: padTop, x2: xx, y2: padTop + plotH, width: 0.6, color: colors.axis });
-    ops.push({ t: "text", x: xx, y: padTop + plotH + 13, text: String(v), size: 8.5, color: colors.label, align: "center" });
+  if (last) {
+    ops.push({
+      t: "line",
+      x1: xAt(last.bottomSts, -1),
+      y1: yAt(totalShown),
+      x2: xAt(last.bottomSts, 1),
+      y2: yAt(totalShown),
+      width: 1.8,
+      color: colors.outline
+    });
   }
-  ops.push({ t: "line", x1: padLeft, y1: padTop + plotH, x2: padLeft + plotW, y2: padTop + plotH, width: 1.1, color: colors.label });
-  ops.push({ t: "line", x1: padLeft, y1: padTop, x2: padLeft, y2: padTop + plotH, width: 1.1, color: colors.label });
-  let row = 0;
-  let sts = (_e = (_d = sch.segments[0]) == null ? void 0 : _d.fromSts) != null ? _e : 0;
-  const labels = [];
-  for (const seg of sch.segments) {
-    const segStartRow = row;
-    const segEndRow = row + seg.rows;
-    if (seg.changes <= 0) {
-      ops.push({ t: "line", x1: px(sts), y1: py(segStartRow), x2: px(sts), y2: py(segEndRow), width: 2.6, color: colors.line });
-    } else {
-      let curRow = segStartRow;
-      let curSts = sts;
-      for (let i = 0; i < seg.changes; i++) {
-        const atRow = curRow + seg.everyRows;
-        ops.push({ t: "line", x1: px(curSts), y1: py(curRow), x2: px(curSts), y2: py(atRow), width: 2.6, color: colors.line });
-        const nextSts = curSts + seg.stepSts;
-        ops.push({ t: "line", x1: px(curSts), y1: py(atRow), x2: px(nextSts), y2: py(atRow), width: 1.6, color: colors.line });
-        ops.push({ t: "circle", cx: px(nextSts), cy: py(atRow), r: 2.2, fill: true, color: colors.dot });
-        curSts = nextSts;
-        curRow = atRow;
-      }
-      if (curRow < segEndRow) {
-        ops.push({ t: "line", x1: px(curSts), y1: py(curRow), x2: px(curSts), y2: py(segEndRow), width: 2.6, color: colors.line });
-      }
-      sts = curSts;
+  bp.steps.forEach((step, i) => {
+    var _a2;
+    const top = startAt(i);
+    if (i > 0) {
+      ops.push({
+        t: "line",
+        x1: xAt(step.topSts, -1),
+        y1: yAt(top),
+        x2: xAt(step.topSts, 1),
+        y2: yAt(top),
+        width: 0.9,
+        color: colors.divider
+      });
     }
-    const midRow = segEndRow - seg.rows / 2;
-    const labelX = padLeft + plotW + 14;
-    ops.push({ t: "line", x1: padLeft + plotW, y1: py(midRow), x2: labelX - 4, y2: py(midRow), width: 0.8, color: colors.axis });
-    labels.push({ y: py(midRow), text: `${seg.label} ${seg.rows}行` });
-    row = segEndRow;
+    const h = shownRows[i] * ky;
+    const maxTextW = Math.min(step.topSts, step.bottomSts) * kx - 8;
+    const nameFits = step.label.length * 12 <= maxTextW;
+    if (h >= 18 && nameFits) {
+      const mid = yAt(top + shownRows[i] / 2);
+      ops.push({
+        t: "text",
+        x: cx,
+        y: h >= 30 ? mid - 7 : mid,
+        text: step.label,
+        size: 12,
+        color: colors.label,
+        align: "center"
+      });
+      if (h >= 30) {
+        ops.push({
+          t: "text",
+          x: cx,
+          y: mid + 9,
+          text: `${step.rows} ${(_a2 = step.unit) != null ? _a2 : "行"}`,
+          size: 11,
+          color: colors.dim,
+          align: "center"
+        });
+      }
+    }
+  });
+  ops.push({
+    t: "line",
+    x1: xAt((_d = first == null ? void 0 : first.topSts) != null ? _d : 0, -1),
+    y1: padTop - 22,
+    x2: xAt((_e = first == null ? void 0 : first.topSts) != null ? _e : 0, 1),
+    y2: padTop - 22,
+    width: 0.9,
+    color: colors.dim
+  });
+  dimTicks(ops, xAt((_f = first == null ? void 0 : first.topSts) != null ? _f : 0, -1), padTop - 22, colors.dim);
+  dimTicks(ops, xAt((_g = first == null ? void 0 : first.topSts) != null ? _g : 0, 1), padTop - 22, colors.dim);
+  ops.push({
+    t: "text",
+    x: cx,
+    y: padTop - 32,
+    text: bp.topLabel,
+    size: 11,
+    color: colors.label,
+    align: "center"
+  });
+  const bottomY = padTop + plotH + 16;
+  ops.push({
+    t: "line",
+    x1: xAt((_h = last == null ? void 0 : last.bottomSts) != null ? _h : 0, -1),
+    y1: bottomY,
+    x2: xAt((_i = last == null ? void 0 : last.bottomSts) != null ? _i : 0, 1),
+    y2: bottomY,
+    width: 0.9,
+    color: colors.dim
+  });
+  dimTicks(ops, xAt((_j = last == null ? void 0 : last.bottomSts) != null ? _j : 0, -1), bottomY, colors.dim);
+  dimTicks(ops, xAt((_k = last == null ? void 0 : last.bottomSts) != null ? _k : 0, 1), bottomY, colors.dim);
+  ops.push({
+    t: "text",
+    x: cx,
+    y: bottomY + 12,
+    text: bp.bottomLabel,
+    size: 11,
+    color: colors.label,
+    align: "center"
+  });
+  const dimX = padLeft + plotW + 20;
+  ops.push({
+    t: "line",
+    x1: dimX,
+    y1: padTop,
+    x2: dimX,
+    y2: padTop + plotH,
+    width: 0.9,
+    color: colors.dim
+  });
+  for (const yy of [padTop, padTop + plotH]) {
+    ops.push({ t: "line", x1: dimX - 4, y1: yy, x2: dimX + 4, y2: yy, width: 0.9, color: colors.dim });
   }
-  labels.sort((a, b) => b.y - a.y);
-  let lastY = Infinity;
-  for (const lab of labels) {
-    let ly = lab.y;
-    if (lastY - ly < 13) ly = lastY - 13;
-    ly = Math.max(padTop + 6, ly);
-    lastY = ly;
-    ops.push({ t: "text", x: padLeft + plotW + 14, y: ly, text: lab.text, size: 9.5, color: colors.label, align: "left" });
-  }
-  ops.push({ t: "text", x: padLeft, y: height - 5, text: "针数 →", size: 8.5, color: colors.label, align: "left" });
-  ops.push({ t: "text", x: 4, y: padTop - 8, text: "行数 ↑", size: 8.5, color: colors.label, align: "left" });
+  const midY = padTop + plotH / 2;
+  bp.heightLabel.forEach((line2, i) => {
+    ops.push({
+      t: "text",
+      x: dimX + 8,
+      y: midY + (i - (bp.heightLabel.length - 1) / 2) * 15,
+      text: line2,
+      size: 11,
+      color: colors.label,
+      align: "left"
+    });
+  });
   return { width, height, ops };
 }
-function niceStep(span) {
-  if (span <= 30) return 5;
-  if (span <= 80) return 10;
-  if (span <= 200) return 20;
-  return 50;
+function dimTicks(ops, x, y, color) {
+  ops.push({ t: "line", x1: x, y1: y - 4, x2: x, y2: y + 4, width: 0.9, color });
 }
-function schematicToSvg(sch, opts = {}) {
-  const r = renderSchematic(sch, opts);
+function blueprintToSvg(bp, opts = {}) {
+  const r = renderBlueprint(bp, opts);
   const body = r.ops.map((op) => {
     switch (op.t) {
       case "line":
         return `<line x1="${n(op.x1)}" y1="${n(op.y1)}" x2="${n(op.x2)}" y2="${n(op.y2)}" stroke="${op.color}" stroke-width="${op.width}"/>`;
-      case "poly":
-        return `<polyline points="${op.pts.map(([a, b]) => `${n(a)},${n(b)}`).join(" ")}" fill="none" stroke="${op.color}" stroke-width="1.4"/>`;
+      case "poly": {
+        const pts = op.pts.map(([x, y]) => `${n(x)},${n(y)}`).join(" ");
+        return op.closed ? `<polygon points="${pts}" fill="${op.fill ? op.color : "none"}" stroke="${op.color}" stroke-width="1.6"/>` : `<polyline points="${pts}" fill="none" stroke="${op.color}" stroke-width="1.6"/>`;
+      }
       case "circle":
-        return `<circle cx="${n(op.cx)}" cy="${n(op.cy)}" r="${n(op.r)}" fill="${op.fill ? op.color : "none"}" stroke="${op.color}" stroke-width="1"/>`;
+        return `<circle cx="${n(op.cx)}" cy="${n(op.cy)}" r="${n(op.r)}" fill="${op.fill ? op.color : "none"}" stroke="${op.color}"/>`;
       case "rect":
-        return `<rect x="${n(op.x)}" y="${n(op.y)}" width="${n(op.w)}" height="${n(op.h)}" fill="none" stroke="${op.color}" stroke-width="${op.width}"/>`;
+        return `<rect x="${n(op.x)}" y="${n(op.y)}" width="${n(op.w)}" height="${n(op.h)}" fill="${op.fill ? op.color : "none"}" stroke="${op.fill ? "none" : op.color}" stroke-width="${op.width}"/>`;
       case "text": {
         const anchor = op.align === "center" ? "middle" : op.align === "right" ? "end" : "start";
-        return `<text x="${n(op.x)}" y="${n(op.y)}" font-size="${op.size}" fill="${op.color}" text-anchor="${anchor}" dominant-baseline="middle" font-family="sans-serif">${op.text}</text>`;
+        return `<text x="${n(op.x)}" y="${n(op.y)}" font-size="${op.size}" fill="${op.color}" text-anchor="${anchor}" dominant-baseline="middle" font-family="-apple-system, sans-serif">${op.text}</text>`;
       }
     }
   }).join("\n  ");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${r.width}" height="${r.height}" viewBox="0 0 ${r.width} ${r.height}">
+  <rect width="100%" height="100%" fill="#fff"/>
   ${body}
 </svg>`;
 }
