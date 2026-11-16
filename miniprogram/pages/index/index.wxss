@@ -13,9 +13,16 @@
 
 .hint.warn { color: #C4756B; }
 
-.sizes { display: flex; gap: 20rpx; }
+.sizes { display: flex; gap: 12rpx; }
 .size-chip {
-  flex: 1; text-align: center; padding: 22rpx 0; border-radius: 14rpx;
-  background: #FAF7F2; color: #6B6259; font-size: 30rpx;
+  flex: 1; text-align: center; padding: 18rpx 0; border-radius: 14rpx;
+  background: #FAF7F2;
 }
-.size-chip.active { background: #8B6F47; color: #FFFFFF; font-weight: 600; }
+.chip-title { display: block; font-size: 28rpx; color: #6B6259; }
+.chip-sub { display: block; font-size: 20rpx; color: #A89E94; margin-top: 4rpx; }
+.size-chip.active { background: #8B6F47; }
+.size-chip.active .chip-title { color: #FFFFFF; font-weight: 600; }
+.size-chip.active .chip-sub { color: rgba(255, 255, 255, 0.72); }
+
+.bust-box { margin-top: 24rpx; }
+.bust-box .hint { margin-top: 12rpx; }

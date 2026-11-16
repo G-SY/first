@@ -1,6 +1,11 @@
 const core = require('../../libs/knit-core.js');
 const app = getApp();
 
+/** 原图解的尺码是「1/2/3」，自定义尺码是「98cm」——后者不能再加「码」字 */
+function sizeText(size) {
+  return /cm$/.test(size) ? `胸围 ${size}` : `${size} 码`;
+}
+
 Page({
   data: {
     tutorial: null,
@@ -30,7 +35,7 @@ Page({
     this.setData({
       tutorial: t,
       sections,
-      summary: `${t.size} 码 · ${t.density} · ${sections.length} 个阶段 · ${checkCount} 处针数校验`,
+      summary: `${sizeText(t.size)} · ${t.density} · ${sections.length} 个阶段 · ${checkCount} 处针数校验`,
     });
   },
 

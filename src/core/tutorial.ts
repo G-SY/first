@@ -45,6 +45,14 @@ export function describeDensity(d: { stsPer10cm: number; rowsPer10cm?: number })
   return `${d.stsPer10cm} 针${rows} = 10cm`;
 }
 
+/**
+ * 尺码的人类可读形式。
+ * 原图解的尺码是「1/2/3」，按胸围自定义出来的是「98cm」——后者不该再加「码」字。
+ */
+export function describeSize(size: string): string {
+  return /cm$/.test(size) ? `胸围 ${size}` : `${size} 码`;
+}
+
 function findSize(pattern: SaddleCardigan, label: string): SaddleCardiganSize {
   const s = pattern.sizes.find((x) => x.label === label);
   if (!s) {
@@ -204,7 +212,7 @@ export function buildSaddleTutorial(
 /** 渲染成纯文本，便于直接复制到小红书/公众号 */
 export function renderTutorial(t: Tutorial): string {
   const out: string[] = [];
-  out.push(`${t.title} · ${t.size} 码`);
+  out.push(`${t.title} · ${describeSize(t.size)}`);
   out.push(`密度：${t.density}`);
   out.push('');
 

@@ -8,18 +8,31 @@ Page({
     stsPer10cm: '15',
     rowsPer10cm: '20',
     originDensity: '15 针 × 20 行 = 10cm',
-    sizes: ['1', '2', '3'],
+    sizes: [],
     selectedSize: '1',
+    bustCm: '',
     changed: false,
   },
 
   onLoad() {
     const p = core.NA_YI_JIAN_CARDIGAN;
+    // 尺码卡片上直接写胸围 —— 只写「1码/2码」用户无从判断自己该选哪个
+    const busts = core.bustTable(p);
+    const sizes = p.sizes.map((s) => ({
+      key: s.label,
+      title: `${s.label} 码`,
+      sub: `${busts[s.label]}cm`,
+    }));
+    sizes.push({ key: 'custom', title: '自定义', sub: '按胸围' });
+
     this.setData({
       patternName: p.name,
       originDensity: core.describeDensity(p.density),
       stsPer10cm: String(p.density.stsPer10cm),
       rowsPer10cm: String(p.density.rowsPer10cm),
+      sizes,
+      selectedSize: p.sizes[0].label,
+      bustCm: String(busts[p.sizes[0].label]),
     });
   },
 
@@ -42,7 +55,17 @@ Page({
   },
 
   onSizeChange(e) {
-    this.setData({ selectedSize: e.currentTarget.dataset.size });
+    const key = e.currentTarget.dataset.key;
+    const patch = { selectedSize: key };
+    // 切到自定义时，把当前码的胸围预填进去，用户改个数字就行
+    if (key === 'custom' && !this.data.bustCm) {
+      patch.bustCm = String(core.bustTable(core.NA_YI_JIAN_CARDIGAN)[this.data.selectedSize] || '');
+    }
+    this.setData(patch);
+  },
+
+  onBustInput(e) {
+    this.setData({ bustCm: e.detail.value });
   },
 
   onGenerate() {
@@ -54,15 +77,33 @@ Page({
       return;
     }
 
+    const custom = this.data.selectedSize === 'custom';
+    const bust = Number(this.data.bustCm);
+    const { min, max } = core.BUST_RANGE;
+    if (custom && !(bust >= min && bust <= max)) {
+      wx.showToast({ title: `胸围请填 ${min}~${max}cm`, icon: 'none' });
+      return;
+    }
+
     wx.showLoading({ title: '换算中' });
 
     try {
-      // 换密度重算：各部位针数与总数全部重新推导，保证内部自洽
+      // ① 先换线：按你的密度重算全部针数（各部位独立换算、总数重新推导）
       const { pattern } = core.rescaleSaddleCardigan(
         core.NA_YI_JIAN_CARDIGAN,
         core.densityFromGauge(sts, rows),
       );
-      const tutorial = core.buildSaddleTutorial(pattern, this.data.selectedSize);
+
+      // ② 再定尺寸：直接选原码，或按胸围反推一套新针数
+      let target = pattern;
+      let label = this.data.selectedSize;
+      if (custom) {
+        const fit = core.fitByBust(pattern, bust);
+        target = { ...pattern, sizes: [...pattern.sizes, fit.size] };
+        label = fit.size.label;
+      }
+
+      const tutorial = core.buildSaddleTutorial(target, label);
       app.globalData.tutorial = tutorial;
 
       wx.hideLoading();

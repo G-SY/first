@@ -33,11 +33,28 @@
     <view class="sizes">
       <view
         wx:for="{{sizes}}"
-        wx:key="*this"
-        class="size-chip {{item === selectedSize ? 'active' : ''}}"
-        data-size="{{item}}"
+        wx:key="key"
+        class="size-chip {{item.key === selectedSize ? 'active' : ''}}"
+        data-key="{{item.key}}"
         bindtap="onSizeChange"
-      >{{item}} 码</view>
+      >
+        <text class="chip-title">{{item.title}}</text>
+        <text class="chip-sub">{{item.sub}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{selectedSize === 'custom'}}" class="bust-box">
+      <view class="field">
+        <text class="field-label">成衣胸围（cm）</text>
+        <input
+          class="field-input"
+          type="digit"
+          value="{{bustCm}}"
+          placeholder="如 98"
+          bindinput="onBustInput"
+        />
+      </view>
+      <view class="hint">合身 = 净胸围 + 6~8cm；宽松 = +15~20cm</view>
     </view>
   </view>
 

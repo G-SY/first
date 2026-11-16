@@ -38,6 +38,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // src/index.ts
 var index_exports = {};
 __export(index_exports, {
+  BUST_RANGE: () => BUST_RANGE,
   NA_YI_JIAN_CARDIGAN: () => NA_YI_JIAN_CARDIGAN,
   RAGLAN_CARDIGAN: () => RAGLAN_CARDIGAN,
   SADDLE_CARDIGAN: () => SADDLE_CARDIGAN,
@@ -52,15 +53,19 @@ __export(index_exports, {
   backNeckWidth: () => backNeckWidth,
   bodyFromSlant: () => bodyFromSlant,
   buildSaddleTutorial: () => buildSaddleTutorial,
+  bustOf: () => bustOf,
+  bustTable: () => bustTable,
   buttonBandStitches: () => buttonBandStitches,
   buttonholeRows: () => buttonholeRows,
   castOnSum: () => castOnSum,
   checkSupport: () => checkSupport,
   densityFromGauge: () => densityFromGauge,
   describeDensity: () => describeDensity,
+  describeSize: () => describeSize,
   distribute: () => distribute,
   easeMidpoint: () => easeMidpoint,
   easeRange: () => easeRange,
+  fitByBust: () => fitByBust,
   formatDistribution: () => formatDistribution,
   formatShortRow: () => formatShortRow,
   isSupported: () => isSupported,
@@ -513,6 +518,75 @@ function rescaleToMany(pattern, targets) {
   return targets.map((d) => rescaleSaddleCardigan(pattern, d).pattern);
 }
 
+// src/core/fit.ts
+var BUST_RANGE = { min: 60, max: 160 };
+function clamp(n, lo, hi) {
+  return Math.min(hi, Math.max(lo, n));
+}
+function bustOf(pattern, size) {
+  return (size.bodySts - size.band) / stsPerCm(pattern.density);
+}
+function bustTable(pattern) {
+  const out = {};
+  for (const s of pattern.sizes) out[s.label] = Math.round(bustOf(pattern, s));
+  return out;
+}
+function fitByBust(pattern, bustCm) {
+  const { min, max } = BUST_RANGE;
+  if (!Number.isFinite(bustCm) || bustCm < min || bustCm > max) {
+    throw new RangeError(`成衣胸围需在 ${min}~${max}cm 之间，收到「${bustCm}」`);
+  }
+  const first = pattern.sizes[0];
+  if (!first) throw new RangeError("这份图解没有尺码数据，无法按胸围反推");
+  const perCm = stsPerCm(pattern.density);
+  const band = first.band;
+  const bodySts = Math.round(bustCm * perCm) + band;
+  const base = pattern.sizes.reduce(
+    (best, cur) => Math.abs(cur.bodySts - bodySts) < Math.abs(best.bodySts - bodySts) ? cur : best
+  );
+  const k = bodySts / base.bodySts;
+  const baseBust = (base.bodySts - band) / perCm;
+  const sleeveOnHold = Math.max(1, Math.round(base.sleeveOnHold * k));
+  const underarmCastOn = clamp(
+    Math.round(base.underarmCastOn + (bustCm - baseBust) / 10),
+    2,
+    8
+  );
+  const afterSlant = bodySts + sleeveOnHold * 2 - underarmCastOn * 2;
+  const afterYoke = Math.round(base.afterYoke * afterSlant / base.afterSlant);
+  const slantSts = base.slantSts;
+  const slantFront = Math.max(1, Math.round(base.slantFront * k));
+  const slantSleeve = sleeveOnHold;
+  const slantBack = afterSlant - (band * 2 + slantFront * 2 + slantSleeve * 2 + slantSts * 4);
+  if (slantBack <= 0) {
+    throw new RangeError(`胸围 ${bustCm}cm 算出来的后背针数不合理（${slantBack}），请检查密度`);
+  }
+  const size = {
+    label: `${Math.round(bustCm)}cm`,
+    castOn: base.castOn,
+    band,
+    front: base.front,
+    shoulder: base.shoulder,
+    back: base.back,
+    afterYoke,
+    afterSlant,
+    slantFront,
+    slantSleeve,
+    slantBack,
+    slantSts,
+    bodySts,
+    sleeveOnHold,
+    underarmCastOn
+  };
+  return {
+    size,
+    actualBustCm: (bodySts - band) / perCm,
+    baseLabel: base.label,
+    yokeIncreases: Math.round((afterYoke - base.castOn) / 4),
+    slantIncreases: Math.round((afterSlant - afterYoke) / 4)
+  };
+}
+
 // src/core/construction.ts
 var SADDLE_CARDIGAN = {
   direction: "top-down",
@@ -651,6 +725,9 @@ function describeDensity(d) {
   const rows = d.rowsPer10cm !== void 0 ? ` × ${d.rowsPer10cm} 行` : "";
   return `${d.stsPer10cm} 针${rows} = 10cm`;
 }
+function describeSize(size) {
+  return /cm$/.test(size) ? `胸围 ${size}` : `${size} 码`;
+}
 function findSize(pattern, label) {
   const s = pattern.sizes.find((x) => x.label === label);
   if (!s) {
@@ -788,7 +865,7 @@ function buildSaddleTutorial(pattern, sizeLabel, construction = SADDLE_CARDIGAN)
 }
 function renderTutorial(t) {
   const out = [];
-  out.push(`${t.title} · ${t.size} 码`);
+  out.push(`${t.title} · ${describeSize(t.size)}`);
   out.push(`密度：${t.density}`);
   out.push("");
   t.sections.forEach((s, i) => {

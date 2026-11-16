@@ -38,7 +38,7 @@ console.log('① 参数页初始值:', index.data.patternName, '|', index.data.o
 // 改成 18针×24行，2 码
 index.onStsInput({ detail: { value: '18' } });
 index.onRowsInput({ detail: { value: '24' } });
-index.onSizeChange({ currentTarget: { dataset: { size: '2' } } });
+index.onSizeChange({ currentTarget: { dataset: { key: '2' } } });
 console.log('② 修改后 changed =', index.data.changed);
 index.onGenerate();
 console.log('③ 调用记录:', calls.join(', '));
@@ -52,6 +52,21 @@ const castOn = t.sections[0].lines[0];
 console.log('⑤ 起针:', castOn.text);
 const sep = t.sections.find(s => s.phase === 'separate');
 console.log('   分离校验:', sep.lines[1].text);
+
+// ---- 按胸围自定义（原图解没有的尺寸）----
+calls.length = 0;
+index.onSizeChange({ currentTarget: { dataset: { key: 'custom' } } });
+index.onBustInput({ detail: { value: '98' } });
+index.onGenerate();
+const t2 = appInstance.globalData.tutorial;
+console.log('⑤b 自定义 98cm:', t2.size, '|', t2.sections[0].lines[0].text);
+console.log('    调用:', calls.join(', '));
+
+// 胸围非法
+calls.length = 0;
+index.onBustInput({ detail: { value: '500' } });
+index.onGenerate();
+console.log('⑤c 胸围超范围拦截:', calls.join(', '));
 
 // ---- 教程页 ----
 const tut = mount('miniprogram/pages/tutorial/tutorial.js');

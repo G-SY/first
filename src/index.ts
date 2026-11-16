@@ -12,5 +12,6 @@ export * from './core/shortRow';
 export * from './core/rules';
 export * from './core/garment';
 export * from './core/rescale';
+export * from './core/fit';
 export * from './core/construction';
 export * from './core/tutorial';
