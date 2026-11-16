@@ -2,5 +2,9 @@ node_modules/
 .DS_Store
 *.log
 
+# 微信开发者工具生成的本地配置（含个人设置），不提交
+project.private.config.json
+.idea/
+
 # miniprogram/libs/knit-core.js 是构建产物，但小程序上传时需要它，
 # 所以保留在版本库里，不用忽略。

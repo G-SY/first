@@ -1,7 +1,7 @@
 {
   "description": "毛线编织换算小程序",
   "projectname": "knit-chart",
-  "appid": "touristappid",
+  "appid": "wx587f084fce62a215",
   "miniprogramRoot": "miniprogram/",
   "compileType": "miniprogram",
   "libVersion": "3.5.5",
