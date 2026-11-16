@@ -1,0 +1,45 @@
+<view class="page">
+  <view class="hero">
+    <text class="hero-title">毛线编织换算</text>
+    <text class="hero-sub">输入你的密度，整件图解的针数自动重算</text>
+  </view>
+
+  <view class="card">
+    <view class="card-title">款式</view>
+    <view class="pattern-row">
+      <text class="pattern-name">{{patternName}}</text>
+      <text class="pattern-desc">{{patternDesc}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">编织密度（10cm × 10cm）</view>
+    <view class="row">
+      <view class="field">
+        <text class="field-label">针数</text>
+        <input class="field-input" type="digit" value="{{stsPer10cm}}" bindinput="onStsInput" />
+      </view>
+      <view class="field">
+        <text class="field-label">行数</text>
+        <input class="field-input" type="digit" value="{{rowsPer10cm}}" bindinput="onRowsInput" />
+      </view>
+    </view>
+    <view class="hint">原图解密度：{{originDensity}}</view>
+    <view wx:if="{{changed}}" class="hint warn">已修改，生成时将按你的密度重算全部针数</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">尺码</view>
+    <view class="sizes">
+      <view
+        wx:for="{{sizes}}"
+        wx:key="*this"
+        class="size-chip {{item === selectedSize ? 'active' : ''}}"
+        data-size="{{item}}"
+        bindtap="onSizeChange"
+      >{{item}} 码</view>
+    </view>
+  </view>
+
+  <button class="btn" bindtap="onGenerate">生成编织教程</button>
+</view>

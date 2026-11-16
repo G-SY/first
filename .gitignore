@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+*.log
+
+# miniprogram/libs/knit-core.js 是构建产物，但小程序上传时需要它，
+# 所以保留在版本库里，不用忽略。
