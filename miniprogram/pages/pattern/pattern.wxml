@@ -5,12 +5,10 @@
   </view>
 
   <view class="card">
-    <text class="card-title">育克</text>
-    <text class="card-sub">领口 → 短行 → 育克 → 斜肩 → 分离，行数从上往下数</text>
-    <canvas type="2d" id="yoke" class="cv" style="width:{{yokeW}}px;height:{{yokeH}}px"></canvas>
+    <canvas type="2d" id="garment" class="cv" style="width:{{garmentW}}px;height:{{garmentH}}px"></canvas>
 
     <view class="steps">
-      <view wx:for="{{yokeSteps}}" wx:key="label" class="step">
+      <view wx:for="{{steps}}" wx:key="label" class="step">
         <view class="step-head">
           <text class="step-name">{{item.label}}</text>
           <text class="step-change">{{item.change}}</text>
@@ -23,29 +21,13 @@
       <text wx:for="{{markers}}" wx:key="*this" class="marker">{{item}}</text>
     </view>
     <view class="notes">
-      <text wx:for="{{yokeNotes}}" wx:key="*this" class="note">{{item}}</text>
-    </view>
-  </view>
-
-  <view class="card">
-    <text class="card-title">身体</text>
-    <canvas type="2d" id="body" class="cv" style="width:{{bodyW}}px;height:{{bodyH}}px"></canvas>
-    <view class="steps">
-      <view wx:for="{{bodySteps}}" wx:key="label" class="step">
-        <view class="step-head">
-          <text class="step-name">{{item.label}}</text>
-          <text class="step-change">{{item.rows}}</text>
-        </view>
-        <text class="step-rule">{{item.change}}</text>
-      </view>
-    </view>
-    <view class="notes">
-      <text wx:for="{{bodyNotes}}" wx:key="*this" class="note">{{item}}</text>
+      <text wx:for="{{notes}}" wx:key="*this" class="note">{{item}}</text>
     </view>
   </view>
 
   <view class="card">
     <text class="card-title">袖子</text>
+    <text class="card-sub">两袖各一只，减法相同</text>
     <canvas type="2d" id="sleeve" class="cv" style="width:{{sleeveW}}px;height:{{sleeveH}}px"></canvas>
     <view class="steps">
       <view wx:for="{{sleeveSteps}}" wx:key="label" class="step">

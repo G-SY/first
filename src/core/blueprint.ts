@@ -34,12 +34,28 @@ export interface BpStep {
   unit?: '行' | '圈';
   /** 加减针节奏，例如「每 2 行 +4 针 × 11 次」；平织段不填 */
   rule?: string;
+  /**
+   * 这一段和上一段宽度不连续（例如分离处 263 针 → 身体 167 针）。
+   * 画的时候不是斜线过渡，而是横向台阶。
+   */
+  disconnect?: boolean;
+}
+
+/** 分离后挂在两侧的袖子示意块（不占真实行数，只表示「袖子从这里分出去」） */
+export interface BpSleeveSlot {
+  /** 单只袖子针数 */
+  sts: number;
+  /** 示意块画多高（按行数算） */
+  rows: number;
+  label: string;
 }
 
 export interface Blueprint {
   title: string;
   subtitle: string;
   steps: BpStep[];
+  /** 有值就在分离处画出两侧袖子 */
+  sleeve?: BpSleeveSlot;
   /** 顶部宽度尺寸线文字 */
   topLabel: string;
   /** 底部宽度尺寸线文字 */
@@ -85,12 +101,17 @@ function rowsText(rows: number, d: Density): string {
 }
 
 /**
- * 育克结构图：领口 → 短行 → 育克 → 斜肩 → 分离
+ * 整件结构图：领口 → 短行 → 育克 → 斜肩 → 分离 → 身体 → 下摆
  *
- * 这一段是整件衣服唯一「四边都在变」的地方，也是织的人最容易织错的地方，
- * 所以单独成图，把三段加针节奏和分离时每片的针数都摆在图上。
+ * 一张图看完整件衣服。之前拆成「育克 / 身体」两张，每张都是孤立的几何图形，
+ * 读者看不出这是一件衣服；合并之后梯形接着矩形、袖子挂在分离处，
+ * 才和编织书上的整件结构图对得上。
+ *
+ * 分离处宽度会从 afterSlant（身体+两袖）突降成 bodySts（只有身体），
+ * 那一段用 disconnect 标记，画成横向台阶而不是斜线——斜线会让人以为
+ * 分离时还在继续减针。
  */
-export function yokeBlueprint(
+export function garmentBlueprint(
   size: SaddleCardiganSize,
   plan: RowPlan,
   density: Density,
@@ -117,38 +138,12 @@ export function yokeBlueprint(
       bottomSts: size.afterSlant,
       rule: `每 2 行 +8 针 × ${plan.slantRounds} 次`,
     },
-  ];
-
-  const totalRows = plan.shortRowRows + plan.yokeRows + plan.slantRows;
-
-  return {
-    title: '育克结构图',
-    subtitle: `领口起针 → 斜肩末分离 · 共 ${totalRows} 行`,
-    steps,
-    topLabel: `领口 ${stsText(size.castOn, density)}`,
-    // 这里不写厘米：afterSlant 是身体+两袖摊在同一根针上的针数，
-    // 换算成 200cm 会让人以为衣服有两米宽，写针数才是有用信息
-    bottomLabel: `分离 ${size.afterSlant} 针（含两袖各 ${size.sleeveOnHold} 针）`,
-    heightLabel: [`${totalRows} 行`, cm(totalRows / rowsPerCm(density))],
-    notes: [
-      `分离时取下两袖各 ${size.sleeveOnHold} 针，腋下各绕加 ${size.underarmCastOn} 针`,
-      `身体剩 ${size.bodySts} 针（含两侧门襟 ${size.band}×2 针）`,
-    ],
-  };
-}
-
-/** 身体结构图：分离 → 平织 → 底边罗纹 → 收针 */
-export function bodyBlueprint(
-  size: SaddleCardiganSize,
-  plan: RowPlan,
-  density: Density,
-): Blueprint {
-  const steps: BpStep[] = [
     {
-      label: '身体平织',
+      label: '身体',
       rows: plan.bodyRows,
       topSts: size.bodySts,
       bottomSts: size.bodySts,
+      disconnect: true,
     },
     {
       label: '底边罗纹',
@@ -159,19 +154,25 @@ export function bodyBlueprint(
     },
   ];
 
+  const totalRows = plan.garmentRows;
+
   return {
-    title: '身体结构图',
-    subtitle: `分离 → 底边 · 共 ${plan.bodyRows + plan.bottomRibRows} 行`,
+    title: '整件结构图',
+    subtitle: `领口 ${size.castOn} 针 → 下摆 ${size.bodySts} 针 · 共 ${totalRows} 行`,
     steps,
-    topLabel: `分离处 ${stsText(size.bodySts, density)}`,
-    bottomLabel: `收针 ${stsText(size.bodySts, density)}`,
-    heightLabel: [
-      `${plan.bodyRows + plan.bottomRibRows} 行`,
-      cm((plan.bodyRows + plan.bottomRibRows) / rowsPerCm(density)),
-    ],
+    topLabel: `领口 ${stsText(size.castOn, density)}`,
+    bottomLabel: `下摆 ${stsText(size.bodySts, density)}`,
+    heightLabel: [`${totalRows} 行`, cm(totalRows / rowsPerCm(density))],
+    sleeve: {
+      sts: size.sleeveOnHold,
+      // 袖子示意块高度：身体段的 55%，够看出「挂在这儿」，又不至于挤到罗纹
+      rows: Math.max(4, Math.round(plan.bodyRows * 0.7)),
+      label: '袖',
+    },
     notes: [
-      `平织 ${plan.bodyRows} 行后换细针织底边罗纹 ${plan.bottomRibRows} 行`,
-      `纽洞在第 ${plan.buttonholeRows.join('、')} 行`,
+      `分离时取下两袖各 ${size.sleeveOnHold} 针，腋下各绕加 ${size.underarmCastOn} 针，身体剩 ${size.bodySts} 针`,
+      `身体平织 ${plan.bodyRows} 行后换细针织底边罗纹 ${plan.bottomRibRows} 行`,
+      `纽洞在第 ${plan.buttonholeRows.join('、')} 行（门襟花样网格里标出）`,
     ],
   };
 }
@@ -260,7 +261,7 @@ export function renderBlueprint(bp: Blueprint, opts: BlueprintOptions = {}): Ren
   // 短段（罗纹 9 行、平织 9 圈）按真实比例画出来只有十几个像素，
   // 上面写不下段名，读者看到一条色带却不知道是什么。
   // 给每段设一个最小高度，再把其余段按比例压缩——编织书里罗纹带也普遍画得比实际厚。
-  const MIN_STEP_H = 34;
+  const MIN_STEP_H = 42;
   const kyRaw = totalRows > 0 ? plotH / totalRows : 0;
   const shownRows = bp.steps.map((s) => Math.max(s.rows, kyRaw > 0 ? MIN_STEP_H / kyRaw : s.rows));
   const totalShown = shownRows.reduce((a, b) => a + b, 0);
@@ -276,6 +277,68 @@ export function renderBlueprint(bp: Blueprint, opts: BlueprintOptions = {}): Ren
   const startAt = (i: number) => shownRows.slice(0, i).reduce((a, b) => a + b, 0);
 
   const ops: RenderOp[] = [];
+
+  // —— 分离处的袖子示意块 ——
+  // 画在轮廓之前，让台阶状的轮廓线压在它上面，看起来才像「袖子从这里分出去」
+  const splitIndex = bp.steps.findIndex((s) => s.disconnect);
+  if (bp.sleeve && splitIndex > 0) {
+    const prev = bp.steps[splitIndex - 1]!;
+    const cur = bp.steps[splitIndex]!;
+    const splitY = startAt(splitIndex);
+    const bodyShown = shownRows[splitIndex]!;
+    const pxPerRow = cur.rows > 0 ? (bodyShown * ky) / cur.rows : 0;
+    const slotH = Math.min(plotH - splitY * ky, bp.sleeve.rows * pxPerRow);
+    // 单侧袖子在图上占的横向宽度：分离前总宽减去身体宽的一半
+    const slotW = ((prev.bottomSts - cur.topSts) / 2) * kx;
+
+    for (const side of [-1, 1] as const) {
+      const x = side === -1 ? xAt(cur.topSts, -1) - slotW : xAt(cur.topSts, 1);
+      ops.push({
+        t: 'rect',
+        x,
+        y: yAt(splitY),
+        w: slotW,
+        h: slotH,
+        fill: true,
+        color: '#F6F1E9',
+        width: 0,
+      });
+      ops.push({
+        t: 'rect',
+        x,
+        y: yAt(splitY),
+        w: slotW,
+        h: slotH,
+        fill: false,
+        color: '#C9BDAD',
+        width: 0.9,
+      });
+      if (slotW >= 22 && slotH >= 26) {
+        const midX = x + slotW / 2;
+        const midY = yAt(splitY) + slotH / 2;
+        ops.push({
+          t: 'text',
+          x: midX,
+          y: slotH >= 46 ? midY - 7 : midY,
+          text: bp.sleeve.label,
+          size: 12,
+          color: colors.label,
+          align: 'center',
+        });
+        if (slotH >= 46) {
+          ops.push({
+            t: 'text',
+            x: midX,
+            y: midY + 8,
+            text: `${bp.sleeve.sts} 针`,
+            size: 11,
+            color: colors.dim,
+            align: 'center',
+          });
+        }
+      }
+    }
+  }
 
   // —— 罗纹底：先铺浅色，避免描边时把文字压住 ——
   bp.steps.forEach((step, i) => {
@@ -341,14 +404,16 @@ export function renderBlueprint(bp: Blueprint, opts: BlueprintOptions = {}): Ren
   bp.steps.forEach((step, i) => {
     const top = startAt(i);
     if (i > 0) {
+      // 分离线（宽度突变处）画粗一点：这是整件图里唯一「要停下来剪断」的地方
+      const isSplit = !!step.disconnect;
       ops.push({
         t: 'line',
-        x1: xAt(step.topSts, -1),
+        x1: isSplit ? xAt(bp.steps[i - 1]!.bottomSts, -1) : xAt(step.topSts, -1),
         y1: yAt(top),
-        x2: xAt(step.topSts, 1),
+        x2: isSplit ? xAt(bp.steps[i - 1]!.bottomSts, 1) : xAt(step.topSts, 1),
         y2: yAt(top),
-        width: 0.9,
-        color: colors.divider,
+        width: isSplit ? 1.8 : 0.9,
+        color: isSplit ? colors.outline : colors.divider,
       });
     }
 
@@ -361,7 +426,7 @@ export function renderBlueprint(bp: Blueprint, opts: BlueprintOptions = {}): Ren
       ops.push({
         t: 'text',
         x: cx,
-        y: h >= 30 ? mid - 7 : mid,
+        y: h >= 30 ? mid - 6 : mid,
         text: step.label,
         size: 13,
         color: colors.label,
@@ -371,7 +436,7 @@ export function renderBlueprint(bp: Blueprint, opts: BlueprintOptions = {}): Ren
         ops.push({
           t: 'text',
           x: cx,
-          y: mid + 9,
+          y: mid + 11,
           text: `${step.rows} ${step.unit ?? '行'}`,
           size: 12,
           color: colors.dim,

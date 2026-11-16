@@ -54,7 +54,6 @@ __export(index_exports, {
   backAfterShortRows: () => backAfterShortRows,
   backNeckWidth: () => backNeckWidth,
   blueprintToSvg: () => blueprintToSvg,
-  bodyBlueprint: () => bodyBlueprint,
   bodyFromSlant: () => bodyFromSlant,
   buildSaddleTutorial: () => buildSaddleTutorial,
   bustOf: () => bustOf,
@@ -78,6 +77,7 @@ __export(index_exports, {
   formatDistribution: () => formatDistribution,
   formatShortRow: () => formatShortRow,
   frontAfterShortRows: () => frontAfterShortRows,
+  garmentBlueprint: () => garmentBlueprint,
   getCell: () => getCell,
   getSymbol: () => getSymbol,
   inBounds: () => inBounds,
@@ -114,7 +114,6 @@ __export(index_exports, {
   toRows: () => toRows,
   toSts: () => toSts,
   validateSaddleCardigan: () => validateSaddleCardigan,
-  yokeBlueprint: () => yokeBlueprint,
   yokeRounds: () => yokeRounds
 });
 module.exports = __toCommonJS(index_exports);
@@ -1592,6 +1591,7 @@ function planRows(pattern, size) {
     bodyEndRow,
     bottomRibRows: rows.bottomRibRows,
     totalRows,
+    garmentRows: shortRowRows2 + totalRows,
     buttonholeRows: buttonholeRows2,
     sleevePickUp,
     sleevePlainBefore: SLEEVE_PLAIN_BEFORE,
@@ -1624,7 +1624,7 @@ function stsText(sts, d) {
 function rowsText(rows, d) {
   return `${cm(rows / rowsPerCm(d))}（${rows}行）`;
 }
-function yokeBlueprint(size, plan, density) {
+function garmentBlueprint(size, plan, density) {
   const steps = [
     {
       label: "后领短行",
@@ -1646,31 +1646,13 @@ function yokeBlueprint(size, plan, density) {
       topSts: size.afterYoke,
       bottomSts: size.afterSlant,
       rule: `每 2 行 +8 针 × ${plan.slantRounds} 次`
-    }
-  ];
-  const totalRows = plan.shortRowRows + plan.yokeRows + plan.slantRows;
-  return {
-    title: "育克结构图",
-    subtitle: `领口起针 → 斜肩末分离 · 共 ${totalRows} 行`,
-    steps,
-    topLabel: `领口 ${stsText(size.castOn, density)}`,
-    // 这里不写厘米：afterSlant 是身体+两袖摊在同一根针上的针数，
-    // 换算成 200cm 会让人以为衣服有两米宽，写针数才是有用信息
-    bottomLabel: `分离 ${size.afterSlant} 针（含两袖各 ${size.sleeveOnHold} 针）`,
-    heightLabel: [`${totalRows} 行`, cm(totalRows / rowsPerCm(density))],
-    notes: [
-      `分离时取下两袖各 ${size.sleeveOnHold} 针，腋下各绕加 ${size.underarmCastOn} 针`,
-      `身体剩 ${size.bodySts} 针（含两侧门襟 ${size.band}×2 针）`
-    ]
-  };
-}
-function bodyBlueprint(size, plan, density) {
-  const steps = [
+    },
     {
-      label: "身体平织",
+      label: "身体",
       rows: plan.bodyRows,
       topSts: size.bodySts,
-      bottomSts: size.bodySts
+      bottomSts: size.bodySts,
+      disconnect: true
     },
     {
       label: "底边罗纹",
@@ -1680,19 +1662,24 @@ function bodyBlueprint(size, plan, density) {
       rib: true
     }
   ];
+  const totalRows = plan.garmentRows;
   return {
-    title: "身体结构图",
-    subtitle: `分离 → 底边 · 共 ${plan.bodyRows + plan.bottomRibRows} 行`,
+    title: "整件结构图",
+    subtitle: `领口 ${size.castOn} 针 → 下摆 ${size.bodySts} 针 · 共 ${totalRows} 行`,
     steps,
-    topLabel: `分离处 ${stsText(size.bodySts, density)}`,
-    bottomLabel: `收针 ${stsText(size.bodySts, density)}`,
-    heightLabel: [
-      `${plan.bodyRows + plan.bottomRibRows} 行`,
-      cm((plan.bodyRows + plan.bottomRibRows) / rowsPerCm(density))
-    ],
+    topLabel: `领口 ${stsText(size.castOn, density)}`,
+    bottomLabel: `下摆 ${stsText(size.bodySts, density)}`,
+    heightLabel: [`${totalRows} 行`, cm(totalRows / rowsPerCm(density))],
+    sleeve: {
+      sts: size.sleeveOnHold,
+      // 袖子示意块高度：身体段的 55%，够看出「挂在这儿」，又不至于挤到罗纹
+      rows: Math.max(4, Math.round(plan.bodyRows * 0.7)),
+      label: "袖"
+    },
     notes: [
-      `平织 ${plan.bodyRows} 行后换细针织底边罗纹 ${plan.bottomRibRows} 行`,
-      `纽洞在第 ${plan.buttonholeRows.join("、")} 行`
+      `分离时取下两袖各 ${size.sleeveOnHold} 针，腋下各绕加 ${size.underarmCastOn} 针，身体剩 ${size.bodySts} 针`,
+      `身体平织 ${plan.bodyRows} 行后换细针织底边罗纹 ${plan.bottomRibRows} 行`,
+      `纽洞在第 ${plan.buttonholeRows.join("、")} 行（门襟花样网格里标出）`
     ]
   };
 }
@@ -1758,7 +1745,7 @@ function renderBlueprint(bp, opts = {}) {
   const plotH = height - padTop - padBottom;
   const totalRows = bp.steps.reduce((sum, s) => sum + s.rows, 0);
   const maxSts = bp.steps.reduce((m, s) => Math.max(m, s.topSts, s.bottomSts), 1);
-  const MIN_STEP_H = 34;
+  const MIN_STEP_H = 42;
   const kyRaw = totalRows > 0 ? plotH / totalRows : 0;
   const shownRows = bp.steps.map((s) => Math.max(s.rows, kyRaw > 0 ? MIN_STEP_H / kyRaw : s.rows));
   const totalShown = shownRows.reduce((a, b) => a + b, 0);
@@ -1769,6 +1756,63 @@ function renderBlueprint(bp, opts = {}) {
   const yAt = (row) => padTop + row * ky;
   const startAt = (i) => shownRows.slice(0, i).reduce((a, b) => a + b, 0);
   const ops = [];
+  const splitIndex = bp.steps.findIndex((s) => s.disconnect);
+  if (bp.sleeve && splitIndex > 0) {
+    const prev = bp.steps[splitIndex - 1];
+    const cur = bp.steps[splitIndex];
+    const splitY = startAt(splitIndex);
+    const bodyShown = shownRows[splitIndex];
+    const pxPerRow = cur.rows > 0 ? bodyShown * ky / cur.rows : 0;
+    const slotH = Math.min(plotH - splitY * ky, bp.sleeve.rows * pxPerRow);
+    const slotW = (prev.bottomSts - cur.topSts) / 2 * kx;
+    for (const side of [-1, 1]) {
+      const x = side === -1 ? xAt(cur.topSts, -1) - slotW : xAt(cur.topSts, 1);
+      ops.push({
+        t: "rect",
+        x,
+        y: yAt(splitY),
+        w: slotW,
+        h: slotH,
+        fill: true,
+        color: "#F6F1E9",
+        width: 0
+      });
+      ops.push({
+        t: "rect",
+        x,
+        y: yAt(splitY),
+        w: slotW,
+        h: slotH,
+        fill: false,
+        color: "#C9BDAD",
+        width: 0.9
+      });
+      if (slotW >= 22 && slotH >= 26) {
+        const midX = x + slotW / 2;
+        const midY2 = yAt(splitY) + slotH / 2;
+        ops.push({
+          t: "text",
+          x: midX,
+          y: slotH >= 46 ? midY2 - 7 : midY2,
+          text: bp.sleeve.label,
+          size: 12,
+          color: colors.label,
+          align: "center"
+        });
+        if (slotH >= 46) {
+          ops.push({
+            t: "text",
+            x: midX,
+            y: midY2 + 8,
+            text: `${bp.sleeve.sts} 针`,
+            size: 11,
+            color: colors.dim,
+            align: "center"
+          });
+        }
+      }
+    }
+  }
   bp.steps.forEach((step, i) => {
     if (step.rib && step.rows > 0) {
       ops.push({
@@ -1827,14 +1871,15 @@ function renderBlueprint(bp, opts = {}) {
     var _a2;
     const top = startAt(i);
     if (i > 0) {
+      const isSplit = !!step.disconnect;
       ops.push({
         t: "line",
-        x1: xAt(step.topSts, -1),
+        x1: isSplit ? xAt(bp.steps[i - 1].bottomSts, -1) : xAt(step.topSts, -1),
         y1: yAt(top),
-        x2: xAt(step.topSts, 1),
+        x2: isSplit ? xAt(bp.steps[i - 1].bottomSts, 1) : xAt(step.topSts, 1),
         y2: yAt(top),
-        width: 0.9,
-        color: colors.divider
+        width: isSplit ? 1.8 : 0.9,
+        color: isSplit ? colors.outline : colors.divider
       });
     }
     const h = shownRows[i] * ky;
@@ -1845,7 +1890,7 @@ function renderBlueprint(bp, opts = {}) {
       ops.push({
         t: "text",
         x: cx,
-        y: h >= 30 ? mid - 7 : mid,
+        y: h >= 30 ? mid - 6 : mid,
         text: step.label,
         size: 13,
         color: colors.label,
@@ -1855,7 +1900,7 @@ function renderBlueprint(bp, opts = {}) {
         ops.push({
           t: "text",
           x: cx,
-          y: mid + 9,
+          y: mid + 11,
           text: `${step.rows} ${(_a2 = step.unit) != null ? _a2 : "行"}`,
           size: 12,
           color: colors.dim,

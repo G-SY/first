@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bodyBlueprint,
+  garmentBlueprint,
   renderBlueprint,
   sleeveBlueprint,
-  yokeBlueprint,
 } from '../src/core/blueprint';
 import { NA_YI_JIAN_CARDIGAN } from '../src/core/garment';
 import { planRows } from '../src/core/rows';
@@ -13,52 +12,54 @@ const size = pattern.sizes[0]!;
 const plan = planRows(pattern, size);
 const density = pattern.density;
 
-describe('育克结构图', () => {
-  const bp = yokeBlueprint(size, plan, density);
+describe('整件结构图', () => {
+  const bp = garmentBlueprint(size, plan, density);
 
-  it('三段行数加起来就是育克总行数', () => {
+  it('五段加起来就是整件总行数（含后领短行和底边罗纹）', () => {
     const total = bp.steps.reduce((s, x) => s + x.rows, 0);
-    expect(total).toBe(plan.shortRowRows + plan.yokeRows + plan.slantRows);
+    // 注意不能用 plan.totalRows：它是从「育克第 1 行」起算的，不含后领短行
+    expect(total).toBe(
+      plan.shortRowRows +
+        plan.yokeRows +
+        plan.slantRows +
+        plan.bodyRows +
+        plan.bottomRibRows,
+    );
+    expect(bp.subtitle).toContain(`${total} 行`);
   });
 
-  it('针数首尾相接，中间不能断', () => {
+  it('从领口起针开始，到下摆针数结束', () => {
     expect(bp.steps[0]!.topSts).toBe(size.castOn);
+    expect(bp.steps[bp.steps.length - 1]!.bottomSts).toBe(size.bodySts);
+  });
+
+  it('分离之前针数首尾相接，不能有断口', () => {
     for (let i = 1; i < bp.steps.length; i++) {
+      if (bp.steps[i]!.disconnect) continue;
       expect(bp.steps[i]!.topSts).toBe(bp.steps[i - 1]!.bottomSts);
     }
-    expect(bp.steps[bp.steps.length - 1]!.bottomSts).toBe(size.afterSlant);
   });
 
-  it('尺寸文字带厘米和针数，格式跟编织书一致', () => {
-    expect(bp.topLabel).toMatch(/（\d+针）$/);
-    expect(bp.heightLabel[0]).toMatch(/行$/);
+  it('分离处是从两袖+身体骤降到只有身体，必须标 disconnect', () => {
+    const i = bp.steps.findIndex((s) => s.disconnect);
+    expect(i).toBeGreaterThan(0);
+    expect(bp.steps[i - 1]!.bottomSts).toBe(size.afterSlant);
+    expect(bp.steps[i]!.topSts).toBe(size.bodySts);
+    expect(bp.steps[i]!.topSts).toBeLessThan(bp.steps[i - 1]!.bottomSts);
   });
 
-  it('分离处只写针数，不写厘米', () => {
-    // afterSlant 是身体+两袖摊在同一根针上的针数，换算成厘米会变成
-    // 「202cm」，让人以为衣服有两米宽。这一条防止以后有人"顺手"补上厘米。
-    expect(bp.bottomLabel).toBe(`分离 ${size.afterSlant} 针（含两袖各 ${size.sleeveOnHold} 针）`);
-    expect(bp.bottomLabel).not.toContain('cm');
+  it('分离处挂两块袖子，针数取 sleeveOnHold', () => {
+    expect(bp.sleeve?.sts).toBe(size.sleeveOnHold);
+    expect(bp.sleeve?.rows).toBeGreaterThan(0);
   });
 
-  it('说明里写清楚分离时两袖各留多少针', () => {
-    expect(bp.notes.join(' ')).toContain(`${size.sleeveOnHold} 针`);
-    expect(bp.notes.join(' ')).toContain(`${size.bodySts} 针`);
-  });
-});
-
-describe('身体结构图', () => {
-  const bp = bodyBlueprint(size, plan, density);
-
-  it('宽度全程不变（身体是直的）', () => {
-    for (const s of bp.steps) {
-      expect(s.topSts).toBe(size.bodySts);
-      expect(s.bottomSts).toBe(size.bodySts);
-    }
-  });
-
-  it('最后一段是罗纹，要标出来', () => {
+  it('底边罗纹要标出来，否则读者不知道哪一段换针', () => {
     expect(bp.steps[bp.steps.length - 1]!.rib).toBe(true);
+  });
+
+  it('顶部写领口厘米，底部写下摆厘米', () => {
+    expect(bp.topLabel).toMatch(/^领口 .+（\d+针）$/);
+    expect(bp.bottomLabel).toMatch(/^下摆 .+（\d+针）$/);
   });
 });
 
@@ -78,12 +79,12 @@ describe('袖子结构图', () => {
 });
 
 describe('结构图渲染', () => {
-  const bp = yokeBlueprint(size, plan, density);
-  const r = renderBlueprint(bp, { width: 310, height: 220 });
+  const bp = garmentBlueprint(size, plan, density);
+  const r = renderBlueprint(bp, { width: 310, height: 420 });
 
   it('画布尺寸就是传进去的尺寸', () => {
     expect(r.width).toBe(310);
-    expect(r.height).toBe(220);
+    expect(r.height).toBe(420);
   });
 
   it('有闭合轮廓、有段名、有上下尺寸线', () => {
@@ -91,20 +92,28 @@ describe('结构图渲染', () => {
     expect(outline).toHaveLength(1);
 
     const texts = r.ops.filter((o) => o.t === 'text').map((o) => (o as { text: string }).text);
-    expect(texts).toContain('后领短行');
-    expect(texts).toContain('育克');
-    expect(texts).toContain('斜肩');
+    for (const name of ['后领短行', '育克', '斜肩', '身体', '底边罗纹']) {
+      expect(texts).toContain(name);
+    }
     expect(texts).toContain(bp.topLabel);
     expect(texts).toContain(bp.bottomLabel);
   });
 
+  it('分离处画出两块袖子', () => {
+    const texts = r.ops.filter((o) => o.t === 'text').map((o) => (o as { text: string }).text);
+    expect(texts.filter((t) => t === bp.sleeve!.label)).toHaveLength(2);
+  });
+
   it('所有坐标都落在画布内，不能有画到屏幕外的元素', () => {
     for (const op of r.ops) {
-      if (op.t === 'line') {
-        for (const v of [op.x1, op.x2]) expect(v).toBeGreaterThanOrEqual(-1);
-        for (const v of [op.x1, op.x2]) expect(v).toBeLessThanOrEqual(r.width + 1);
-        for (const v of [op.y1, op.y2]) expect(v).toBeGreaterThanOrEqual(-1);
-        for (const v of [op.y1, op.y2]) expect(v).toBeLessThanOrEqual(r.height + 1);
+      if (op.t !== 'line') continue;
+      for (const v of [op.x1, op.x2]) {
+        expect(v).toBeGreaterThanOrEqual(-1);
+        expect(v).toBeLessThanOrEqual(r.width + 1);
+      }
+      for (const v of [op.y1, op.y2]) {
+        expect(v).toBeGreaterThanOrEqual(-1);
+        expect(v).toBeLessThanOrEqual(r.height + 1);
       }
     }
   });
@@ -114,14 +123,13 @@ describe('结构图渲染', () => {
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11);
   });
 
-  it('文字不能超出画布左右边界', () => {
+  it('居中的文字不能超出画布左右边界', () => {
     for (const op of r.ops) {
       if (op.t !== 'text') continue;
+      if (op.align !== 'center') continue;
       const half = op.text.length * op.size * 0.5;
-      if (op.align === 'center') {
-        expect(op.x - half).toBeGreaterThanOrEqual(-2);
-        expect(op.x + half).toBeLessThanOrEqual(r.width + 2);
-      }
+      expect(op.x - half).toBeGreaterThanOrEqual(-2);
+      expect(op.x + half).toBeLessThanOrEqual(r.width + 2);
     }
   });
 });

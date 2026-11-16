@@ -95,21 +95,22 @@ const pat = mount('miniprogram/pages/pattern/pattern.js');
 pat.onLoad();
 if (!pat.data.ready) throw new Error('图解页没准备好');
 console.log('⑥ 图解页:', pat.data.subtitle);
-for (const key of ['yokeSteps', 'bodySteps', 'sleeveSteps']) {
+for (const key of ['steps', 'sleeveSteps']) {
   console.log('   ' + key + ':', pat.data[key].map((s) => s.label + ' ' + s.change).join(' | '));
 }
-console.log('   画布: 育克', pat.data.yokeW + 'x' + pat.data.yokeH,
-            '身体', pat.data.bodyW + 'x' + pat.data.bodyH,
+console.log('   画布: 整件', pat.data.garmentW + 'x' + pat.data.garmentH,
             '袖子', pat.data.sleeveW + 'x' + pat.data.sleeveH);
 // 结构图的每段针数必须首尾相接，否则图上会画出断口
-for (const key of ['yokeSteps', 'sleeveSteps']) {
+// 例外：分离处（斜肩末 → 身体）本来就断，靠「袖」示意块表达
+for (const key of ['steps', 'sleeveSteps']) {
   const steps = pat.data[key];
   for (let i = 1; i < steps.length; i++) {
     const prevTo = steps[i - 1].change.split('→')[1].replace(/\s*针$/, '').trim();
     const curFrom = steps[i].change.split('→')[0].replace(/\s*针$/, '').trim();
-    // 平织段没有箭头，跳过
-    if (!steps[i].change.includes('→')) continue;
-    if (prevTo !== curFrom) throw new Error(key + ' 第 ' + i + ' 段针数断开：' + prevTo + ' ≠ ' + curFrom);
+    if (prevTo === curFrom) continue;
+    // 分离处允许断开（两袖取下），但必须是变窄
+    if (Number(curFrom) < Number(prevTo)) continue;
+    throw new Error(key + ' 第 ' + i + ' 段针数断开：' + prevTo + ' ≠ ' + curFrom);
   }
 }
 console.log('⑦ 结构图分段针数首尾相接 ✓');

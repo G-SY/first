@@ -53,8 +53,14 @@ export interface RowPlan {
   bodyEndRow: number;
   /** 底边罗纹行数 */
   bottomRibRows: number;
-  /** 整件总行数（从育克行1 起算，含罗纹） */
+  /**
+   * 从「育克第 1 行」起算的总行数（含底边罗纹），**不含后领短行**。
+   * 纽洞行号用的就是这个基准，所以它不能随便改。
+   * 要标「整件共 N 行」请用 garmentRows。
+   */
   totalRows: number;
+  /** 整件总行数 = 后领短行 + totalRows。标在图上、写给用户的都是这个数 */
+  garmentRows: number;
   /** 纽洞：行号列表（从育克行1 起算） */
   buttonholeRows: number[];
   /** 袖子：腋下挑针后总针数 */
@@ -147,6 +153,7 @@ export function planRows(pattern: SaddleCardigan, size: SaddleCardiganSize): Row
     bodyEndRow,
     bottomRibRows: rows.bottomRibRows,
     totalRows,
+    garmentRows: shortRowRows + totalRows,
     buttonholeRows,
     sleevePickUp,
     sleevePlainBefore: SLEEVE_PLAIN_BEFORE,

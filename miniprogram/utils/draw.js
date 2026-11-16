@@ -49,7 +49,9 @@ function drawOps(ctx, rendered) {
         break;
 
       case 'text':
-        ctx.font = `${op.size}px -apple-system, sans-serif`;
+        // 不用 -apple-system：小程序 canvas 解析不了时会静默保留上一个字体，
+        // 字宽字高全对不上，看起来就是「糊的」。sans-serif 在 iOS/Android 都能落到系统中文字体。
+        ctx.font = `${op.size}px sans-serif`;
         ctx.textAlign = op.align === 'right' ? 'right' : op.align === 'left' ? 'left' : 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(op.text, op.x, op.y);
@@ -66,7 +68,10 @@ function setupCanvas(node, rendered, dpr) {
   node.width = rendered.width * dpr;
   node.height = rendered.height * dpr;
   const ctx = node.getContext('2d');
-  ctx.scale(dpr, dpr);
+  // 用 setTransform 而不是 scale：scale 是累加的，页面重绘或节点复用时
+  // 会再放大一次，文字和线条变成 2× 尺寸被裁掉一半，看起来就是「糊的」。
+  // setTransform 每次都把变换矩阵重置成同一个值，重复调用也安全。
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return ctx;
 }
 
