@@ -1654,7 +1654,9 @@ function yokeBlueprint(size, plan, density) {
     subtitle: `领口起针 → 斜肩末分离 · 共 ${totalRows} 行`,
     steps,
     topLabel: `领口 ${stsText(size.castOn, density)}`,
-    bottomLabel: `分离 ${stsText(size.afterSlant, density)}`,
+    // 这里不写厘米：afterSlant 是身体+两袖摊在同一根针上的针数，
+    // 换算成 200cm 会让人以为衣服有两米宽，写针数才是有用信息
+    bottomLabel: `分离 ${size.afterSlant} 针（含两袖各 ${size.sleeveOnHold} 针）`,
     heightLabel: [`${totalRows} 行`, cm(totalRows / rowsPerCm(density))],
     notes: [
       `分离时取下两袖各 ${size.sleeveOnHold} 针，腋下各绕加 ${size.underarmCastOn} 针`,
@@ -1837,7 +1839,7 @@ function renderBlueprint(bp, opts = {}) {
     }
     const h = shownRows[i] * ky;
     const maxTextW = Math.min(step.topSts, step.bottomSts) * kx - 8;
-    const nameFits = step.label.length * 12 <= maxTextW;
+    const nameFits = step.label.length * 13 <= maxTextW;
     if (h >= 18 && nameFits) {
       const mid = yAt(top + shownRows[i] / 2);
       ops.push({
@@ -1845,7 +1847,7 @@ function renderBlueprint(bp, opts = {}) {
         x: cx,
         y: h >= 30 ? mid - 7 : mid,
         text: step.label,
-        size: 12,
+        size: 13,
         color: colors.label,
         align: "center"
       });
@@ -1855,7 +1857,7 @@ function renderBlueprint(bp, opts = {}) {
           x: cx,
           y: mid + 9,
           text: `${step.rows} ${(_a2 = step.unit) != null ? _a2 : "行"}`,
-          size: 11,
+          size: 12,
           color: colors.dim,
           align: "center"
         });
@@ -1878,7 +1880,7 @@ function renderBlueprint(bp, opts = {}) {
     x: cx,
     y: padTop - 32,
     text: bp.topLabel,
-    size: 11,
+    size: 12,
     color: colors.label,
     align: "center"
   });
@@ -1899,7 +1901,7 @@ function renderBlueprint(bp, opts = {}) {
     x: cx,
     y: bottomY + 12,
     text: bp.bottomLabel,
-    size: 11,
+    size: 12,
     color: colors.label,
     align: "center"
   });
@@ -1923,7 +1925,7 @@ function renderBlueprint(bp, opts = {}) {
       x: dimX + 8,
       y: midY + (i - (bp.heightLabel.length - 1) / 2) * 15,
       text: line2,
-      size: 11,
+      size: 12,
       color: colors.label,
       align: "left"
     });

@@ -31,8 +31,14 @@ describe('育克结构图', () => {
 
   it('尺寸文字带厘米和针数，格式跟编织书一致', () => {
     expect(bp.topLabel).toMatch(/（\d+针）$/);
-    expect(bp.bottomLabel).toMatch(/（\d+针）$/);
     expect(bp.heightLabel[0]).toMatch(/行$/);
+  });
+
+  it('分离处只写针数，不写厘米', () => {
+    // afterSlant 是身体+两袖摊在同一根针上的针数，换算成厘米会变成
+    // 「202cm」，让人以为衣服有两米宽。这一条防止以后有人"顺手"补上厘米。
+    expect(bp.bottomLabel).toBe(`分离 ${size.afterSlant} 针（含两袖各 ${size.sleeveOnHold} 针）`);
+    expect(bp.bottomLabel).not.toContain('cm');
   });
 
   it('说明里写清楚分离时两袖各留多少针', () => {
