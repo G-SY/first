@@ -1,10 +1,46 @@
-node_modules/
-.DS_Store
-*.log
+# 低码工具的 worktree 工作目录（本地临时，不提交）
+.wave/
 
-# 微信开发者工具生成的本地配置（含个人设置），不提交
-project.private.config.json
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
 .idea/
+*.swp
+*.swo
+*~
 
-# miniprogram/libs/knit-core.js 是构建产物，但小程序上传时需要它，
-# 所以保留在版本库里，不用忽略。
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Agent workspaces (runtime temp dirs)
+/tmp/agent_workspaces/
+
+# Test / coverage
+htmlcov/
+.coverage
+.pytest_cache/
+.ruff_cache/
+
+# Node / 小程序
+node_modules/
+*.log
+project.private.config.json
